@@ -113,6 +113,13 @@ public class RoleCameraManager : NetworkBehaviour
         if (isRunner)
         {
             SetupRunnerCamera();
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+        else if (isSaboteur)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = false;
         }
     }
 

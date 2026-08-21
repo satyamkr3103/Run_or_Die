@@ -4,8 +4,8 @@ public class ThirdPersonCamera : MonoBehaviour
 {
     [Header("Target & Pivot")]
     [SerializeField] private Transform target;
-    [SerializeField] private float height = 1.8f;
-    [SerializeField] private float shoulderOffset = 0.0f;
+    [SerializeField] private float height = 1.65f;
+    [SerializeField] private float shoulderOffset = 0.45f;
 
     [Header("Distance Settings")]
     [SerializeField] private float defaultDistance = 4.0f;

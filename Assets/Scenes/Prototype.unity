@@ -2577,10 +2577,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ThirdPersonCamera
   target: {fileID: 0}
-  height: 1
-  shoulderOffset: 0
-  defaultDistance: 4
-  minDistance: 0.5
+  height: 1.8
+  shoulderOffset: 0.5
+  defaultDistance: 2.5
+  minDistance: 0.2
   sensitivity: 60
   minVerticalAngle: -30
   maxVerticalAngle: 60

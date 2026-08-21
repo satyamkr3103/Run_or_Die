@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class LuffyGrappleReticle : MonoBehaviour
 {
-    [Header("Reticle Style")]
+    [Header("3D Surface Reticle")]
     [SerializeField] private float radius = 0.4f;
     [SerializeField] private float lineWidth = 0.04f;
     [SerializeField] private Color validColor = new Color(0.15f, 0.95f, 1f, 0.95f);
@@ -10,20 +10,52 @@ public class LuffyGrappleReticle : MonoBehaviour
     [SerializeField] private int circleSegments = 32;
 
     [Header("Screen Crosshair (GUI)")]
-    [SerializeField] private bool showScreenCenterDot = true;
+    [SerializeField] private bool showScreenCrosshair = true;
+    [SerializeField] private float crosshairSize = 16f;
+    [SerializeField] private float crosshairThickness = 2f;
+    [SerializeField] private float crosshairGap = 4f;
     [SerializeField] private float centerDotSize = 4f;
-    [SerializeField] private Color centerDotColor = new Color(1f, 1f, 1f, 0.65f);
+    [SerializeField] private Color defaultColor = new Color(1f, 1f, 1f, 0.9f);
 
     private LineRenderer ringRenderer;
     private GameObject centerDotObject;
     private bool isVisible;
+    private bool isLockedTarget;
     private Material reticleMaterial;
-    private Texture2D dotTexture;
+    private Texture2D whiteTexture;
+    private Texture2D blackTexture;
+    private NetworkPlayerRole playerRole;
 
     private void Awake()
     {
+        playerRole = GetComponentInParent<NetworkPlayerRole>();
         CreateReticleVisuals();
+        CreateCrosshairTextures();
         Hide();
+    }
+
+    private bool IsLocalRunner()
+    {
+        if (playerRole == null)
+        {
+            playerRole = GetComponentInParent<NetworkPlayerRole>();
+        }
+
+        if (playerRole == null)
+            return true;
+
+        return playerRole.IsOwner && playerRole.IsRunner();
+    }
+
+    private void CreateCrosshairTextures()
+    {
+        whiteTexture = new Texture2D(1, 1);
+        whiteTexture.SetPixel(0, 0, Color.white);
+        whiteTexture.Apply();
+
+        blackTexture = new Texture2D(1, 1);
+        blackTexture.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.75f));
+        blackTexture.Apply();
     }
 
     private void CreateReticleVisuals()
@@ -44,9 +76,9 @@ public class LuffyGrappleReticle : MonoBehaviour
         ringRenderer.numCapVertices = 4;
         ringRenderer.numCornerVertices = 4;
 
-        Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-        if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
-        if (unlitShader == null) unlitShader = Shader.Find("Unlit/Color");
+        Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ??
+                             Shader.Find("Sprites/Default") ??
+                             Shader.Find("Unlit/Color");
 
         if (unlitShader != null)
         {
@@ -82,20 +114,24 @@ public class LuffyGrappleReticle : MonoBehaviour
             dotRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             dotRenderer.receiveShadows = false;
         }
-
-        dotTexture = new Texture2D(1, 1);
-        dotTexture.SetPixel(0, 0, Color.white);
-        dotTexture.Apply();
     }
 
     public void SetTarget(Vector3 point, Vector3 normal, bool isLocked = false)
     {
+        if (!IsLocalRunner())
+        {
+            Hide();
+            return;
+        }
+
+        isLockedTarget = isLocked;
+
         if (!isVisible)
         {
             Show();
         }
 
-        transform.position = point + normal * 0.04f;
+        transform.position = point + normal * 0.05f;
 
         if (normal.sqrMagnitude > 0.001f)
         {
@@ -115,6 +151,9 @@ public class LuffyGrappleReticle : MonoBehaviour
 
     public void Show()
     {
+        if (!IsLocalRunner())
+            return;
+
         isVisible = true;
         if (ringRenderer != null) ringRenderer.enabled = true;
         if (centerDotObject != null) centerDotObject.SetActive(true);
@@ -123,6 +162,7 @@ public class LuffyGrappleReticle : MonoBehaviour
     public void Hide()
     {
         isVisible = false;
+        isLockedTarget = false;
         if (ringRenderer != null) ringRenderer.enabled = false;
         if (centerDotObject != null) centerDotObject.SetActive(false);
     }
@@ -131,21 +171,39 @@ public class LuffyGrappleReticle : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!showScreenCenterDot || dotTexture == null)
+        if (!showScreenCrosshair || whiteTexture == null || !IsLocalRunner())
             return;
 
-        float screenX = Screen.width * 0.5f - centerDotSize * 0.5f;
-        float screenY = Screen.height * 0.5f - centerDotSize * 0.5f;
+        float centerX = Screen.width * 0.5f;
+        float centerY = Screen.height * 0.5f;
 
-        Color oldColor = GUI.color;
-        GUI.color = centerDotColor;
-        GUI.DrawTexture(new Rect(screenX, screenY, centerDotSize, centerDotSize), dotTexture);
-        GUI.color = oldColor;
+        Color activeColor = isVisible ? (isLockedTarget ? lockedColor : validColor) : defaultColor;
+        float currentGap = isVisible ? crosshairGap + 2f : crosshairGap;
+        float tickLen = crosshairSize * 0.5f;
+
+        DrawOutlineRect(new Rect(centerX - centerDotSize * 0.5f, centerY - centerDotSize * 0.5f, centerDotSize, centerDotSize), activeColor);
+
+        DrawOutlineRect(new Rect(centerX - crosshairThickness * 0.5f, centerY - currentGap - tickLen, crosshairThickness, tickLen), activeColor);
+        DrawOutlineRect(new Rect(centerX - crosshairThickness * 0.5f, centerY + currentGap, crosshairThickness, tickLen), activeColor);
+        DrawOutlineRect(new Rect(centerX - currentGap - tickLen, centerY - crosshairThickness * 0.5f, tickLen, crosshairThickness), activeColor);
+        DrawOutlineRect(new Rect(centerX + currentGap, centerY - crosshairThickness * 0.5f, tickLen, crosshairThickness), activeColor);
+    }
+
+    private void DrawOutlineRect(Rect rect, Color fill)
+    {
+        Rect outline = new Rect(rect.x - 1f, rect.y - 1f, rect.width + 2f, rect.height + 2f);
+        GUI.color = new Color(0f, 0f, 0f, 0.8f);
+        GUI.DrawTexture(outline, blackTexture);
+
+        GUI.color = fill;
+        GUI.DrawTexture(rect, whiteTexture);
+        GUI.color = Color.white;
     }
 
     private void OnDestroy()
     {
         if (reticleMaterial != null) Destroy(reticleMaterial);
-        if (dotTexture != null) Destroy(dotTexture);
+        if (whiteTexture != null) Destroy(whiteTexture);
+        if (blackTexture != null) Destroy(blackTexture);
     }
 }
