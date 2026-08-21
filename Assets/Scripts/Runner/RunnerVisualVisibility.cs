@@ -1,0 +1,164 @@
+using UnityEngine;
+using Unity.Netcode;
+
+public class RunnerVisualVisibility : NetworkBehaviour
+{
+    [Header("Local Runner Visuals (First-Person vs Third-Person)")]
+    [SerializeField] private Renderer runnerLocalRenderer;
+    [SerializeField] private Renderer[] additionalLocalRenderers;
+
+    [Header("Saboteur / Remote Visuals")]
+    [SerializeField] private Renderer saboteurViewRenderer;
+    [SerializeField] private Renderer[] additionalSaboteurRenderers;
+
+    private CameraPerspectiveSwitcher cameraSwitcher;
+    private CameraPerspectiveSwitcher.CameraMode currentPerspective = CameraPerspectiveSwitcher.CameraMode.ThirdPerson;
+
+    private void Awake()
+    {
+        AutoFindRenderersIfNull();
+    }
+
+    private void Start()
+    {
+        FindAndSubscribeToCameraSwitcher();
+        ApplyVisibility();
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+        FindAndSubscribeToCameraSwitcher();
+        ApplyVisibility();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        UnsubscribeFromCameraSwitcher();
+        base.OnNetworkDespawn();
+    }
+
+    public override void OnDestroy()
+    {
+        UnsubscribeFromCameraSwitcher();
+        base.OnDestroy();
+    }
+
+    private void FindAndSubscribeToCameraSwitcher()
+    {
+        if (cameraSwitcher == null)
+        {
+            cameraSwitcher = FindFirstObjectByType<CameraPerspectiveSwitcher>(FindObjectsInactive.Include);
+        }
+
+        if (cameraSwitcher != null)
+        {
+            cameraSwitcher.OnPerspectiveChanged -= OnPerspectiveChanged;
+            cameraSwitcher.OnPerspectiveChanged += OnPerspectiveChanged;
+            currentPerspective = cameraSwitcher.GetCurrentMode();
+        }
+    }
+
+    private void UnsubscribeFromCameraSwitcher()
+    {
+        if (cameraSwitcher != null)
+        {
+            cameraSwitcher.OnPerspectiveChanged -= OnPerspectiveChanged;
+        }
+    }
+
+    private void OnPerspectiveChanged(CameraPerspectiveSwitcher.CameraMode mode)
+    {
+        currentPerspective = mode;
+        ApplyVisibility();
+    }
+
+    public void SetPerspective(CameraPerspectiveSwitcher.CameraMode mode)
+    {
+        currentPerspective = mode;
+        ApplyVisibility();
+    }
+
+    private bool IsLocalRunner()
+    {
+        if (!IsSpawned)
+            return true;
+
+        return IsOwner;
+    }
+
+    public void ApplyVisibility()
+    {
+        bool isLocal = IsLocalRunner();
+
+        if (isLocal)
+        {
+            SetRenderer(saboteurViewRenderer, false);
+            if (additionalSaboteurRenderers != null)
+            {
+                foreach (var rend in additionalSaboteurRenderers)
+                    SetRenderer(rend, false);
+            }
+
+            bool showLocalMesh = (currentPerspective == CameraPerspectiveSwitcher.CameraMode.ThirdPerson);
+            SetRenderer(runnerLocalRenderer, showLocalMesh);
+            if (additionalLocalRenderers != null)
+            {
+                foreach (var rend in additionalLocalRenderers)
+                    SetRenderer(rend, showLocalMesh);
+            }
+        }
+        else
+        {
+            SetRenderer(runnerLocalRenderer, false);
+            if (additionalLocalRenderers != null)
+            {
+                foreach (var rend in additionalLocalRenderers)
+                    SetRenderer(rend, false);
+            }
+
+            SetRenderer(saboteurViewRenderer, true);
+            if (additionalSaboteurRenderers != null)
+            {
+                foreach (var rend in additionalSaboteurRenderers)
+                    SetRenderer(rend, true);
+            }
+        }
+    }
+
+    private void SetRenderer(Renderer rend, bool isVisible)
+    {
+        if (rend != null)
+        {
+            rend.enabled = isVisible;
+        }
+    }
+
+    private void AutoFindRenderersIfNull()
+    {
+        if (runnerLocalRenderer == null)
+        {
+            Transform cubeTrans = transform.Find("Luffy/Cube") ?? transform.Find("Cube");
+            if (cubeTrans != null)
+            {
+                runnerLocalRenderer = cubeTrans.GetComponent<Renderer>();
+            }
+        }
+
+        if (saboteurViewRenderer == null)
+        {
+            Transform cube1Trans = transform.Find("Luffy/Cube (1)") ?? transform.Find("Cube (1)");
+            if (cube1Trans != null)
+            {
+                saboteurViewRenderer = cube1Trans.GetComponent<Renderer>();
+            }
+        }
+    }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        AutoFindRenderersIfNull();
+    }
+#endif
+}

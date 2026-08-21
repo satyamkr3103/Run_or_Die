@@ -1,0 +1,222 @@
+using UnityEngine;
+using Unity.Netcode;
+
+public class SaboteurController : NetworkBehaviour
+{
+    [Header("Abilities")]
+    [SerializeField] private ExplosionAbility explosionAbility;
+    [SerializeField] private BoulderAbility boulderAbility;
+    [SerializeField] private PushBlastAbility pushBlastAbility;
+
+    [Header("References")]
+    [SerializeField] private SaboteurTargeting targeting;
+    [SerializeField] private SaboteurAbilityManager abilityManager;
+
+    private PlayerInputActions inputActions;
+    private NetworkPlayerRole playerRole;
+
+    private bool controlsEnabled;
+
+    private void Awake()
+    {
+        inputActions = new PlayerInputActions();
+        playerRole = GetComponent<NetworkPlayerRole>();
+    }
+
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        if (!IsOwner ||
+            playerRole == null ||
+            !playerRole.IsSaboteur())
+        {
+            return;
+        }
+
+        EnableControls();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        DisableControls();
+
+        base.OnNetworkDespawn();
+    }
+
+    private void EnableControls()
+    {
+        if (controlsEnabled)
+            return;
+
+        inputActions.Saboteur.Enable();
+
+        inputActions.Saboteur.Explosion.performed += OnExplosion;
+        inputActions.Saboteur.Boulder.performed += OnBoulder;
+        inputActions.Saboteur.PushBlast.performed += OnPushBlast;
+
+        controlsEnabled = true;
+    }
+
+    private void DisableControls()
+    {
+        if (!controlsEnabled)
+            return;
+
+        inputActions.Saboteur.Explosion.performed -= OnExplosion;
+        inputActions.Saboteur.Boulder.performed -= OnBoulder;
+        inputActions.Saboteur.PushBlast.performed -= OnPushBlast;
+
+        inputActions.Saboteur.Disable();
+
+        controlsEnabled = false;
+    }
+
+    private bool CanUseAbility()
+    {
+        if (!IsOwner)
+            return false;
+
+        if (playerRole == null ||
+            !playerRole.IsSaboteur())
+        {
+            return false;
+        }
+
+        if (GameManager.Instance != null &&
+            !GameManager.Instance.IsPlaying())
+        {
+            return false;
+        }
+
+        if (targeting == null ||
+            abilityManager == null)
+        {
+            return false;
+        }
+
+        return abilityManager.CanUseAbility();
+    }
+
+    private void OnExplosion(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        if (!CanUseAbility())
+            return;
+
+        if (explosionAbility == null)
+            return;
+
+        Vector3 targetPosition =
+            targeting.GetTargetPosition();
+
+        explosionAbility.Activate(targetPosition);
+
+        abilityManager.StartCooldown();
+    }
+
+    private void OnBoulder(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        if (!CanUseAbility())
+            return;
+
+        Vector3 spawnPosition =
+            targeting.GetTargetPosition();
+
+        RequestBoulderRpc(spawnPosition);
+
+        abilityManager.StartCooldown();
+    }
+
+    private void OnPushBlast(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        if (!CanUseAbility())
+            return;
+
+        Vector3 targetPosition =
+            targeting.GetTargetPosition();
+
+        RequestPushBlastRpc(targetPosition);
+
+        abilityManager.StartCooldown();
+    }
+
+    [Rpc(
+        SendTo.Server,
+        InvokePermission = RpcInvokePermission.Owner
+    )]
+    private void RequestBoulderRpc(
+        Vector3 spawnPosition)
+    {
+        if (!IsServer ||
+            !IsSaboteurServer())
+        {
+            return;
+        }
+
+        if (boulderAbility == null)
+            return;
+
+        GameObject runner = FindRunner();
+
+        if (runner == null)
+            return;
+
+        Vector3 direction =
+            runner.transform.position -
+            spawnPosition;
+
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude < 0.01f)
+            return;
+
+        boulderAbility.Activate(
+            spawnPosition + Vector3.up,
+            direction
+        );
+    }
+
+    [Rpc(
+        SendTo.Server,
+        InvokePermission = RpcInvokePermission.Owner
+    )]
+    private void RequestPushBlastRpc(
+        Vector3 targetPosition)
+    {
+        if (!IsServer ||
+            !IsSaboteurServer())
+        {
+            return;
+        }
+
+        if (pushBlastAbility == null)
+            return;
+
+        pushBlastAbility.Activate(targetPosition);
+    }
+
+    private bool IsSaboteurServer()
+    {
+        return playerRole != null &&
+               playerRole.IsSaboteur();
+    }
+
+    private GameObject FindRunner()
+    {
+        NetworkPlayerRole[] players =
+            FindObjectsByType<NetworkPlayerRole>(
+                FindObjectsSortMode.None
+            );
+
+        foreach (NetworkPlayerRole player in players)
+        {
+            if (player.IsRunner())
+                return player.gameObject;
+        }
+
+        return null;
+    }
+}
