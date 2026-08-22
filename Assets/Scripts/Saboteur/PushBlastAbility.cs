@@ -8,6 +8,7 @@ public class PushBlastAbility : NetworkBehaviour
     [SerializeField] private float blastRadius = 4f;
     [SerializeField] private float pushForce = 15f;
     [SerializeField] private float upwardForce = 2f;
+    [SerializeField] private float knockbackDuration = 0.5f;
 
     [Header("Warning")]
     [SerializeField] private float warningDuration = 1f;
@@ -138,6 +139,49 @@ public class PushBlastAbility : NetworkBehaviour
                 force,
                 ForceMode.Impulse
             );
+
+            // Disable RunnerMovement briefly so MovePosition
+            // doesn't override the physics impulse
+            RunnerMovement runnerMovement =
+                objectHit.GetComponentInParent<RunnerMovement>();
+
+            if (runnerMovement != null)
+            {
+                runnerMovement.ApplyKnockback(knockbackDuration);
+
+                NetworkObject netObj =
+                    objectHit.GetComponentInParent<NetworkObject>();
+
+                if (netObj != null)
+                {
+                    ApplyKnockbackRpc(
+                        netObj.NetworkObjectId,
+                        knockbackDuration
+                    );
+                }
+            }
+        }
+    }
+
+    [Rpc(SendTo.NotServer)]
+    private void ApplyKnockbackRpc(
+        ulong targetNetworkId,
+        float duration)
+    {
+        if (!NetworkManager.Singleton.SpawnManager
+            .SpawnedObjects.TryGetValue(
+                targetNetworkId,
+                out NetworkObject netObj))
+        {
+            return;
+        }
+
+        RunnerMovement runnerMovement =
+            netObj.GetComponent<RunnerMovement>();
+
+        if (runnerMovement != null)
+        {
+            runnerMovement.ApplyKnockback(duration);
         }
     }
 

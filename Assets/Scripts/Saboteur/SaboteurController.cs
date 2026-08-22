@@ -7,6 +7,7 @@ public class SaboteurController : NetworkBehaviour
     [SerializeField] private ExplosionAbility explosionAbility;
     [SerializeField] private BoulderAbility boulderAbility;
     [SerializeField] private PushBlastAbility pushBlastAbility;
+    [SerializeField] private TriggerBombAbility triggerBombAbility;
 
     [Header("References")]
     [SerializeField] private SaboteurTargeting targeting;
@@ -54,6 +55,7 @@ public class SaboteurController : NetworkBehaviour
         inputActions.Saboteur.Explosion.performed += OnExplosion;
         inputActions.Saboteur.Boulder.performed += OnBoulder;
         inputActions.Saboteur.PushBlast.performed += OnPushBlast;
+        inputActions.Saboteur.TriggerBomb.performed += OnTriggerBomb;
 
         controlsEnabled = true;
     }
@@ -66,6 +68,7 @@ public class SaboteurController : NetworkBehaviour
         inputActions.Saboteur.Explosion.performed -= OnExplosion;
         inputActions.Saboteur.Boulder.performed -= OnBoulder;
         inputActions.Saboteur.PushBlast.performed -= OnPushBlast;
+        inputActions.Saboteur.TriggerBomb.performed -= OnTriggerBomb;
 
         inputActions.Saboteur.Disable();
 
@@ -139,6 +142,28 @@ public class SaboteurController : NetworkBehaviour
             targeting.GetTargetPosition();
 
         RequestPushBlastRpc(targetPosition);
+
+        abilityManager.StartCooldown();
+    }
+
+    private void OnTriggerBomb(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        if (!CanUseAbility())
+            return;
+
+        if (triggerBombAbility == null)
+        {
+            triggerBombAbility = GetComponent<TriggerBombAbility>();
+        }
+
+        if (triggerBombAbility == null)
+            return;
+
+        Vector3 targetPosition =
+            targeting.GetTargetPosition();
+
+        triggerBombAbility.Activate(targetPosition);
 
         abilityManager.StartCooldown();
     }

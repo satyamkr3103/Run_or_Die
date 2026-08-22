@@ -13,6 +13,9 @@ public class RunnerMovement : NetworkBehaviour
     [SerializeField] private float jumpForce = 7f;
     [SerializeField] private float groundCheckDistance = 1.1f;
 
+    [Header("Knockback")]
+    [SerializeField] private float defaultKnockbackDuration = 0.5f;
+
     public bool IsSprinting { get; private set; }
     public bool IsMoving => moveInput.sqrMagnitude > 0.001f;
     public float CurrentSpeed => IsMoving ? (IsSprinting ? sprintSpeed : walkSpeed) : 0f;
@@ -26,6 +29,7 @@ public class RunnerMovement : NetworkBehaviour
 
     private bool inputEnabled;
     private bool grappleOverride;
+    private float knockbackTimer;
 
     private void Awake()
     {
@@ -37,6 +41,16 @@ public class RunnerMovement : NetworkBehaviour
     public void SetGrappleOverride(bool active)
     {
         grappleOverride = active;
+    }
+
+    public bool IsInKnockback => knockbackTimer > 0f;
+
+    public void ApplyKnockback(float duration = -1f)
+    {
+        if (duration < 0f)
+            duration = defaultKnockbackDuration;
+
+        knockbackTimer = duration;
     }
 
     public override void OnNetworkSpawn()
@@ -182,6 +196,12 @@ public class RunnerMovement : NetworkBehaviour
     {
         if (rb == null)
             return;
+
+        if (knockbackTimer > 0f)
+        {
+            knockbackTimer -= Time.fixedDeltaTime;
+            return;
+        }
 
         if (!rb.isKinematic)
         {

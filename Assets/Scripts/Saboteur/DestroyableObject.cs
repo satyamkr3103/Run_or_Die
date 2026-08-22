@@ -52,7 +52,7 @@ public class DestroyableObject : NetworkBehaviour
         if (!IsServer)
             return;
 
-        if (!isDestroyable.Value || isDisabled.Value)
+        if (isDisabled.Value)
             return;
 
         isDisabled.Value = true;

@@ -94,15 +94,29 @@ public class NetworkPlayerSpawner : MonoBehaviour
                 ? spawnPoint.rotation
                 : Quaternion.identity;
 
-        NetworkObject.InstantiateAndSpawn(
-            prefab,
-            networkManager,
-            clientId,
-            true,
-            true,
-            false,
-            position,
-            rotation
-        );
+        GameObject playerObject =
+            Instantiate(prefab, position, rotation);
+
+        NetworkObject networkObject =
+            playerObject.GetComponent<NetworkObject>();
+
+        if (networkObject == null)
+        {
+            Destroy(playerObject);
+            return;
+        }
+
+        // Ensure Rigidbody doesn't override position
+        // before the network sync happens
+        Rigidbody rb =
+            playerObject.GetComponent<Rigidbody>();
+
+        if (rb != null)
+        {
+            rb.position = position;
+            rb.rotation = rotation;
+        }
+
+        networkObject.SpawnAsPlayerObject(clientId);
     }
 }

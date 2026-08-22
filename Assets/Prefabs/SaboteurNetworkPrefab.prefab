@@ -20,6 +20,7 @@ GameObject:
   - component: {fileID: 5461337670860663905}
   - component: {fileID: 7044390607666559155}
   - component: {fileID: 5388711182321387929}
+  - component: {fileID: 230521161190860856}
   m_Layer: 0
   m_Name: SaboteurNetworkPrefab
   m_TagString: Untagged
@@ -176,6 +177,7 @@ MonoBehaviour:
   explosionAbility: {fileID: 1523088882105764053}
   boulderAbility: {fileID: 7044390607666559155}
   pushBlastAbility: {fileID: 5388711182321387929}
+  triggerBombAbility: {fileID: 230521161190860856}
   targeting: {fileID: 7328274373594204421}
   abilityManager: {fileID: 5461337670860663905}
 --- !u!114 &1523088882105764053
@@ -215,6 +217,9 @@ MonoBehaviour:
   targetLayers:
     serializedVersion: 2
     m_Bits: 8
+  cursorColor: {r: 1, g: 0.25, b: 0.2, a: 0.9}
+  cursorSize: 24
+  groundMarkerRadius: 1.2
 --- !u!114 &5461337670860663905
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -264,4 +269,23 @@ MonoBehaviour:
   warningPrefab: {fileID: 1501205797230912041, guid: d6c9aabb7204fc24ea79fb6adea16671, type: 3}
   blastPrefab: {fileID: 0}
   energyCost: 20
+  energy: {fileID: 73508643803364545}
+--- !u!114 &230521161190860856
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4051367279283318449}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8303ba3880e5171489abea774d14a321, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TriggerBombAbility
+  ShowTopMostFoldoutHeaderGroup: 1
+  energyCost: 20
+  bridgeLayers:
+    serializedVersion: 2
+    m_Bits: 128
+  searchRadius: 4
   energy: {fileID: 73508643803364545}

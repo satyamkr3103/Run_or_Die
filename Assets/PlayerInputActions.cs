@@ -469,6 +469,15 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""TriggerBomb"",
+                    ""type"": ""Button"",
+                    ""id"": ""e9314cb2-7c61-419b-a621-9988112233aa"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
                 }
             ],
             ""bindings"": [
@@ -502,6 +511,17 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""groups"": """",
                     ""action"": ""PushBlast"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""7832a812-44bb-4991-88aa-123456789abc"",
+                    ""path"": ""<Keyboard>/t"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Keyboard&Mouse"",
+                    ""action"": ""TriggerBomb"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 },
@@ -610,6 +630,7 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
         m_Saboteur_PushBlast = m_Saboteur.FindAction("PushBlast", throwIfNotFound: true);
         m_Saboteur_CameraLeft = m_Saboteur.FindAction("CameraLeft", throwIfNotFound: true);
         m_Saboteur_CameraRight = m_Saboteur.FindAction("CameraRight", throwIfNotFound: true);
+        m_Saboteur_TriggerBomb = m_Saboteur.FindAction("TriggerBomb", throwIfNotFound: true);
     }
 
     ~@PlayerInputActions()
@@ -869,6 +890,7 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
     private readonly InputAction m_Saboteur_PushBlast;
     private readonly InputAction m_Saboteur_CameraLeft;
     private readonly InputAction m_Saboteur_CameraRight;
+    private readonly InputAction m_Saboteur_TriggerBomb;
     /// <summary>
     /// Provides access to input actions defined in input action map "Saboteur".
     /// </summary>
@@ -900,6 +922,10 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Saboteur/CameraRight".
         /// </summary>
         public InputAction @CameraRight => m_Wrapper.m_Saboteur_CameraRight;
+        /// <summary>
+        /// Provides access to the underlying input action "Saboteur/TriggerBomb".
+        /// </summary>
+        public InputAction @TriggerBomb => m_Wrapper.m_Saboteur_TriggerBomb;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -941,6 +967,9 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
             @CameraRight.started += instance.OnCameraRight;
             @CameraRight.performed += instance.OnCameraRight;
             @CameraRight.canceled += instance.OnCameraRight;
+            @TriggerBomb.started += instance.OnTriggerBomb;
+            @TriggerBomb.performed += instance.OnTriggerBomb;
+            @TriggerBomb.canceled += instance.OnTriggerBomb;
         }
 
         /// <summary>
@@ -967,6 +996,9 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
             @CameraRight.started -= instance.OnCameraRight;
             @CameraRight.performed -= instance.OnCameraRight;
             @CameraRight.canceled -= instance.OnCameraRight;
+            @TriggerBomb.started -= instance.OnTriggerBomb;
+            @TriggerBomb.performed -= instance.OnTriggerBomb;
+            @TriggerBomb.canceled -= instance.OnTriggerBomb;
         }
 
         /// <summary>
@@ -1171,5 +1203,12 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnCameraRight(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "TriggerBomb" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnTriggerBomb(InputAction.CallbackContext context);
     }
 }
