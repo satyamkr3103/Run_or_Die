@@ -56,36 +56,25 @@ public class RoleCameraManager : NetworkBehaviour
             }
         }
 
-        SaboteurCameraSwitcher cameraSwitcher =
-            FindFirstObjectByType<SaboteurCameraSwitcher>(
-                FindObjectsInactive.Include
-            );
+        SaboteurCameraSwitcher cameraSwitcher = FindFirstObjectByType<SaboteurCameraSwitcher>(FindObjectsInactive.Include);
 
         if (cameraSwitcher != null)
         {
-            saboteurCameraSystem =
-                cameraSwitcher.gameObject;
+            saboteurCameraSystem = cameraSwitcher.gameObject;
         }
 
-        RunnerHUD runnerHUDComponent =
-            FindFirstObjectByType<RunnerHUD>(
-                FindObjectsInactive.Include
-            );
+        RunnerHUD runnerHUDComponent = FindFirstObjectByType<RunnerHUD>(FindObjectsInactive.Include);
 
         if (runnerHUDComponent != null)
         {
             runnerHUD = runnerHUDComponent.gameObject;
         }
 
-        SaboteurHUD saboteurHUDComponent =
-            FindFirstObjectByType<SaboteurHUD>(
-                FindObjectsInactive.Include
-            );
+        SaboteurHUD saboteurHUDComponent = FindFirstObjectByType<SaboteurHUD>(FindObjectsInactive.Include);
 
         if (saboteurHUDComponent != null)
         {
-            saboteurHUD =
-                saboteurHUDComponent.gameObject;
+            saboteurHUD = saboteurHUDComponent.gameObject;
         }
     }
 
@@ -128,24 +117,21 @@ public class RoleCameraManager : NetworkBehaviour
         if (runnerCamera == null)
             return;
 
-        ThirdPersonCamera tppCamera =
-            runnerCamera.GetComponent<ThirdPersonCamera>();
+        ThirdPersonCamera tppCamera = runnerCamera.GetComponent<ThirdPersonCamera>();
 
         if (tppCamera != null)
         {
             tppCamera.SetTarget(transform);
         }
 
-        FirstPersonCamera fppCamera =
-            runnerCamera.GetComponent<FirstPersonCamera>();
+        FirstPersonCamera fppCamera = runnerCamera.GetComponent<FirstPersonCamera>();
 
         if (fppCamera != null)
         {
             fppCamera.SetTarget(transform);
         }
 
-        CameraPerspectiveSwitcher switcher =
-            runnerCamera.GetComponent<CameraPerspectiveSwitcher>();
+        CameraPerspectiveSwitcher switcher = runnerCamera.GetComponent<CameraPerspectiveSwitcher>();
 
         if (switcher != null)
         {
@@ -153,9 +139,7 @@ public class RoleCameraManager : NetworkBehaviour
         }
     }
 
-    private void SetActive(
-        GameObject target,
-        bool active)
+    private void SetActive(GameObject target,bool active)
     {
         if (target != null)
         {

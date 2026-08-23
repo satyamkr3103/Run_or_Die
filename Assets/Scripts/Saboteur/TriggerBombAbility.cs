@@ -7,7 +7,6 @@ public class TriggerBombAbility : NetworkBehaviour
     [SerializeField] private float energyCost = 20f;
 
     [Header("Targeting")]
-    [SerializeField] private LayerMask bridgeLayers = ~0;
     [SerializeField] private float searchRadius = 4f;
 
     [Header("References")]
@@ -106,7 +105,7 @@ public class TriggerBombAbility : NetworkBehaviour
         foundPair = null;
         foundIndex = 0;
 
-        Collider[] hits = Physics.OverlapSphere(position, searchRadius, bridgeLayers, QueryTriggerInteraction.Collide);
+        Collider[] hits = Physics.OverlapSphere(position, searchRadius, Physics.AllLayers, QueryTriggerInteraction.Collide);
         float closestDist = float.MaxValue;
 
         foreach (Collider hit in hits)

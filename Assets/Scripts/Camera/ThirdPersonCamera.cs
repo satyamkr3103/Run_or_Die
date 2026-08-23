@@ -24,7 +24,6 @@ public class ThirdPersonCamera : MonoBehaviour
     [Header("Collision & Occlusion")]
     [SerializeField] private float cameraRadius = 0.2f;
     [SerializeField] private float collisionOffset = 0.15f;
-    [SerializeField] private LayerMask collisionLayers = ~0;
 
     private PlayerInputActions inputActions;
     private Vector2 lookInput;
@@ -95,18 +94,32 @@ public class ThirdPersonCamera : MonoBehaviour
 
         float targetDistance = defaultDistance;
 
-        if (Physics.SphereCast(
+        RaycastHit[] hits = Physics.SphereCastAll(
             pivotPosition,
             cameraRadius,
             lookDirection,
-            out RaycastHit hit,
             defaultDistance,
-            collisionLayers,
-            QueryTriggerInteraction.Ignore))
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+
+        if (hits.Length > 0)
         {
-            if (target == null || hit.collider.transform.root != target.root)
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            for (int i = 0; i < hits.Length; i++)
             {
+                RaycastHit hit = hits[i];
+
+                // Skip the player's own colliders
+                if (target != null && hit.collider.transform.root == target.root)
+                    continue;
+
+                // Only block camera on surfaces with CameraCollisionSurface
+                if (hit.collider.GetComponentInParent<CameraCollisionSurface>() == null)
+                    continue;
+
                 targetDistance = Mathf.Clamp(hit.distance - collisionOffset, minDistance, defaultDistance);
+                break;
             }
         }
 

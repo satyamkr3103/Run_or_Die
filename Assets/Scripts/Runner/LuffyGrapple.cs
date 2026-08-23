@@ -55,8 +55,6 @@ public class LuffyGrapple : NetworkBehaviour
     [SerializeField] private bool holdToGrapple = false;
 
     [Header("Target Settings")]
-    [Tooltip("Layers the grapple can attach to (Default includes all geometry).")]
-    [SerializeField] private LayerMask grappleLayers = ~0;
 
     [Tooltip("Target reticle component. Auto-created if left empty.")]
     [SerializeField] private LuffyGrappleReticle targetReticle;
@@ -127,7 +125,6 @@ public class LuffyGrapple : NetworkBehaviour
     private Transform cameraTransform;
 
     private bool inputEnabled;
-    private Collider[] myColliders;
     private TwoBoneIKConstraint twoBoneIK;
     private RunnerAnimationController animationController;
 
@@ -143,7 +140,6 @@ public class LuffyGrapple : NetworkBehaviour
         grappleVisual = GetComponent<LuffyGrappleVisual>();
         playerRole = GetComponent<NetworkPlayerRole>();
         inputActions = new PlayerInputActions();
-        myColliders = GetComponentsInChildren<Collider>(true);
         animationController = GetComponent<RunnerAnimationController>();
 
         FindRigComponents();
@@ -198,8 +194,6 @@ public class LuffyGrapple : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        FindRigComponents();
-
         if (grappleVisual != null)
         {
             grappleVisual.Initialize();
@@ -247,7 +241,6 @@ public class LuffyGrapple : NetworkBehaviour
 
     private void Start()
     {
-        FindRigComponents();
         targetRigWeight = 0f;
         if (grappleRig != null) grappleRig.weight = 0f;
         if (twoBoneIK != null) twoBoneIK.weight = 0f;
@@ -388,11 +381,11 @@ public class LuffyGrapple : NetworkBehaviour
             camPos,
             camForward,
             maxDistance + 12f,
-            grappleLayers,
+            Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore
         );
 
-        if (hits == null || hits.Length == 0)
+        if (hits.Length == 0)
             return false;
 
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -406,6 +399,9 @@ public class LuffyGrapple : NetworkBehaviour
 
             if (IsMyCollider(h.collider)) continue;
             if (h.collider.isTrigger) continue;
+
+            // Validate using GrappleableSurface marker component
+            if (h.collider.GetComponentInParent<GrappleableSurface>() == null) continue;
 
             validHit = h;
             foundValid = true;
@@ -443,17 +439,7 @@ public class LuffyGrapple : NetworkBehaviour
 
     private bool IsMyCollider(Collider col)
     {
-        if (col == null) return false;
-        if (col.transform.IsChildOf(transform)) return true;
-
-        if (myColliders != null)
-        {
-            for (int i = 0; i < myColliders.Length; i++)
-            {
-                if (myColliders[i] == col) return true;
-            }
-        }
-        return false;
+        return col != null && col.transform.IsChildOf(transform);
     }
 
     private void TryStartGrapple()

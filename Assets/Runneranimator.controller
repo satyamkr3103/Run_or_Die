@@ -365,13 +365,13 @@ AnimatorStateMachine:
     m_Position: {x: -200, y: 340, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 6015885469929701715}
-    m_Position: {x: 330, y: 190, z: 0}
+    m_Position: {x: 350, y: 190, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 4567730067138962713}
     m_Position: {x: 350, y: 340, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -4166561131512170801}
-    m_Position: {x: -190, y: 30, z: 0}
+    m_Position: {x: -200, y: 30, z: 0}
   m_ChildStateMachines: []
   m_AnyStateTransitions:
   - {fileID: 5674693557327075999}

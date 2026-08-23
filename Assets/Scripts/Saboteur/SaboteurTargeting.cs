@@ -7,9 +7,6 @@ public class SaboteurTargeting : NetworkBehaviour
     [Header("References")]
     [SerializeField] private GameObject targetPrefab;
 
-    [Header("Targeting")]
-    [SerializeField] private LayerMask targetLayers = ~0;
-
     [Header("Saboteur Cursor Style")]
     [SerializeField] private Color cursorColor = new Color(1f, 0.25f, 0.2f, 0.9f);
     [SerializeField] private float cursorSize = 24f;
@@ -213,22 +210,41 @@ public class SaboteurTargeting : NetworkBehaviour
             return;
         }
 
-        LayerMask mask = targetLayers.value == 0 ? ~0 : targetLayers;
-
         Ray ray = currentCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+        RaycastHit[] hits = Physics.RaycastAll(ray, 1000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, 1000f, mask, QueryTriggerInteraction.Ignore))
+        if (hits.Length > 0)
         {
-            currentTargetPosition = hit.point;
-            hasValidTarget = true;
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-            if (targetMarker != null)
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
             {
-                targetMarker.SetActive(true);
-                targetMarker.transform.position = hit.point;
+                RaycastHit hit = hits[i];
 
-                float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.05f;
-                targetMarker.transform.localScale = Vector3.one * pulse;
+                // Validate using SaboteurTargetSurface marker component
+                if (hit.collider.GetComponentInParent<SaboteurTargetSurface>() == null)
+                    continue;
+
+                currentTargetPosition = hit.point;
+                hasValidTarget = true;
+                found = true;
+
+                if (targetMarker != null)
+                {
+                    targetMarker.SetActive(true);
+                    targetMarker.transform.position = hit.point;
+
+                    float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.05f;
+                    targetMarker.transform.localScale = Vector3.one * pulse;
+                }
+                break;
+            }
+
+            if (!found)
+            {
+                HideTargetMarker();
+                hasValidTarget = false;
             }
         }
         else

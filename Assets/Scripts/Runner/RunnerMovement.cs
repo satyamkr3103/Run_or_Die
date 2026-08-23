@@ -325,10 +325,22 @@ public class RunnerMovement : NetworkBehaviour
         if (rb == null)
             return false;
 
-        return Physics.Raycast(
+        if (!Physics.Raycast(
             transform.position,
             Vector3.down,
-            groundCheckDistance
-        );
+            out RaycastHit hit,
+            groundCheckDistance,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore))
+        {
+            return false;
+        }
+
+        // Validate using GroundSurface marker component
+        if (hit.collider.GetComponentInParent<GroundSurface>() != null)
+            return true;
+
+        // Fallback: any sufficiently flat surface is walkable ground
+        return hit.normal.y > 0.5f;
     }
 }
