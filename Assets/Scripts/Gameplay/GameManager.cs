@@ -154,4 +154,16 @@ public class GameManager : NetworkBehaviour
     {
         return saboteurSpawnPoint;
     }
+
+    public void ResetMountainHazard()
+    {
+        SpikeControlStation[] stations = FindObjectsByType<SpikeControlStation>(FindObjectsSortMode.None);
+        foreach (SpikeControlStation station in stations)
+        {
+            if (station != null)
+            {
+                station.ResetStation();
+            }
+        }
+    }
 }

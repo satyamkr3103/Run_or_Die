@@ -135,37 +135,27 @@ public class PushBlastAbility : NetworkBehaviour
                 direction * pushForce +
                 Vector3.up * upwardForce;
 
-            targetRigidbody.AddForce(
-                force,
-                ForceMode.Impulse
-            );
+            NetworkObject netObj =
+                objectHit.GetComponentInParent<NetworkObject>();
 
-            // Disable RunnerMovement briefly so MovePosition
-            // doesn't override the physics impulse
-            RunnerMovement runnerMovement =
-                objectHit.GetComponentInParent<RunnerMovement>();
-
-            if (runnerMovement != null)
+            if (netObj != null)
             {
-                runnerMovement.ApplyKnockback(knockbackDuration);
-
-                NetworkObject netObj =
-                    objectHit.GetComponentInParent<NetworkObject>();
-
-                if (netObj != null)
-                {
-                    ApplyKnockbackRpc(
-                        netObj.NetworkObjectId,
-                        knockbackDuration
-                    );
-                }
+                // Send force and knockback to all clients so
+                // the owning client applies the impulse on its
+                // authoritative Rigidbody
+                ApplyPushBlastRpc(
+                    netObj.NetworkObjectId,
+                    force,
+                    knockbackDuration
+                );
             }
         }
     }
 
-    [Rpc(SendTo.NotServer)]
-    private void ApplyKnockbackRpc(
+    [Rpc(SendTo.Everyone)]
+    private void ApplyPushBlastRpc(
         ulong targetNetworkId,
+        Vector3 force,
         float duration)
     {
         if (!NetworkManager.Singleton.SpawnManager
@@ -174,6 +164,17 @@ public class PushBlastAbility : NetworkBehaviour
                 out NetworkObject netObj))
         {
             return;
+        }
+
+        Rigidbody targetRigidbody =
+            netObj.GetComponent<Rigidbody>();
+
+        if (targetRigidbody != null)
+        {
+            targetRigidbody.AddForce(
+                force,
+                ForceMode.Impulse
+            );
         }
 
         RunnerMovement runnerMovement =

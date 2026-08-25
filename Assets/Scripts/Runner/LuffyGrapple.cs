@@ -400,6 +400,9 @@ public class LuffyGrapple : NetworkBehaviour
             if (IsMyCollider(h.collider)) continue;
             if (h.collider.isTrigger) continue;
 
+            // Reject surfaces marked as non-grappleable (e.g. mountain hazard terrain)
+            if (h.collider.GetComponentInParent<NonGrappleableSurface>() != null) continue;
+
             // Validate using GrappleableSurface marker component
             if (h.collider.GetComponentInParent<GrappleableSurface>() == null) continue;
 
