@@ -5,7 +5,9 @@ public class SaboteurEnergy : NetworkBehaviour
 {
     [Header("Energy")]
     [SerializeField] private float maxEnergy = 100f;
-    [SerializeField] private float regenerationRate = 5f;
+    [SerializeField] private float regenerationRate = 6f;
+
+    private float localCurrentEnergy = 100f;
 
     private NetworkVariable<float> currentEnergy =
         new NetworkVariable<float>(
@@ -13,6 +15,13 @@ public class SaboteurEnergy : NetworkBehaviour
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
+
+    public event System.Action<float, float> OnEnergyChanged;
+
+    private void Awake()
+    {
+        localCurrentEnergy = maxEnergy;
+    }
 
     public override void OnNetworkSpawn()
     {
@@ -22,50 +31,90 @@ public class SaboteurEnergy : NetworkBehaviour
         {
             currentEnergy.Value = maxEnergy;
         }
+
+        currentEnergy.OnValueChanged += HandleNetworkEnergyChanged;
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        currentEnergy.OnValueChanged -= HandleNetworkEnergyChanged;
+        base.OnNetworkDespawn();
+    }
+
+    private void HandleNetworkEnergyChanged(float prev, float next)
+    {
+        OnEnergyChanged?.Invoke(next, maxEnergy);
     }
 
     private void Update()
     {
-        if (!IsServer)
-            return;
+        if (IsSpawned)
+        {
+            if (!IsServer)
+                return;
 
-        if (currentEnergy.Value >= maxEnergy)
-            return;
-
-        currentEnergy.Value = Mathf.Min(
-            currentEnergy.Value +
-            regenerationRate * Time.deltaTime,
-            maxEnergy
-        );
+            if (currentEnergy.Value < maxEnergy)
+            {
+                currentEnergy.Value = Mathf.Min(
+                    currentEnergy.Value + regenerationRate * Time.deltaTime,
+                    maxEnergy
+                );
+            }
+        }
+        else
+        {
+            // Offline / Singleplayer fallback
+            if (localCurrentEnergy < maxEnergy)
+            {
+                localCurrentEnergy = Mathf.Min(
+                    localCurrentEnergy + regenerationRate * Time.deltaTime,
+                    maxEnergy
+                );
+                OnEnergyChanged?.Invoke(localCurrentEnergy, maxEnergy);
+            }
+        }
     }
 
     public bool TryUseEnergy(float amount)
     {
-        if (!IsServer)
-            return false;
-
         if (amount <= 0f)
             return true;
 
-        if (currentEnergy.Value < amount)
-            return false;
+        if (IsSpawned)
+        {
+            if (!IsServer)
+                return false;
 
-        currentEnergy.Value -= amount;
+            if (currentEnergy.Value < amount)
+                return false;
 
-        return true;
+            currentEnergy.Value -= amount;
+            return true;
+        }
+        else
+        {
+            if (localCurrentEnergy < amount)
+                return false;
+
+            localCurrentEnergy -= amount;
+            OnEnergyChanged?.Invoke(localCurrentEnergy, maxEnergy);
+            return true;
+        }
     }
 
     public void ResetEnergy()
     {
-        if (!IsServer)
-            return;
-
-        currentEnergy.Value = maxEnergy;
+        localCurrentEnergy = maxEnergy;
+        if (IsSpawned && IsServer)
+        {
+            currentEnergy.Value = maxEnergy;
+        }
+        OnEnergyChanged?.Invoke(maxEnergy, maxEnergy);
     }
 
     public float GetCurrentEnergy()
     {
-        return currentEnergy.Value;
+        return IsSpawned ? currentEnergy.Value : localCurrentEnergy;
     }
 
     public float GetMaxEnergy()

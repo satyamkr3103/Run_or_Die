@@ -53,16 +53,37 @@ public class FirstPersonCamera : MonoBehaviour
     public float GetYaw() => yaw;
     public float GetPitch() => pitch;
 
+    public void UpdateLook(Vector2 input)
+    {
+        yaw += input.x * sensitivity * Time.deltaTime;
+        pitch -= input.y * sensitivity * Time.deltaTime;
+        pitch = Mathf.Clamp(pitch, minVerticalAngle, maxVerticalAngle);
+    }
+
+    public (Vector3 position, Quaternion rotation) CalculateCameraTransform()
+    {
+        if (target == null)
+            return (transform.position, transform.rotation);
+
+        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+        Vector3 eyePosition = target.position + Vector3.up * eyeHeight + (rotation * Vector3.forward) * forwardOffset;
+
+        Vector3 smoothedPosition = Vector3.Lerp(
+            transform.position,
+            eyePosition,
+            positionSmoothSpeed * Time.deltaTime
+        );
+
+        return (smoothedPosition, rotation);
+    }
+
     private void Update()
     {
         if (target == null)
             return;
 
         lookInput = inputActions.Player.Look.ReadValue<Vector2>();
-
-        yaw += lookInput.x * sensitivity * Time.deltaTime;
-        pitch -= lookInput.y * sensitivity * Time.deltaTime;
-        pitch = Mathf.Clamp(pitch, minVerticalAngle, maxVerticalAngle);
+        UpdateLook(lookInput);
     }
 
     private void LateUpdate()
@@ -70,15 +91,8 @@ public class FirstPersonCamera : MonoBehaviour
         if (target == null)
             return;
 
-        Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 eyePosition = target.position + Vector3.up * eyeHeight + (rotation * Vector3.forward) * forwardOffset;
-
-        transform.position = Vector3.Lerp(
-            transform.position,
-            eyePosition,
-            positionSmoothSpeed * Time.deltaTime
-        );
-
+        var (smoothedPosition, rotation) = CalculateCameraTransform();
+        transform.position = smoothedPosition;
         transform.rotation = rotation;
     }
 }

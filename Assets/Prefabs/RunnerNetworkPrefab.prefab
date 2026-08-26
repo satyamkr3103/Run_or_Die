@@ -364,20 +364,17 @@ MonoBehaviour:
   stretchSpeed: 40
   retractSpeed: 40
   releaseDistance: 1.6
-  cooldownDuration: 0.4
+  cooldownDuration: 2
   releaseForwardBoost: 3
   releaseUpwardBoost: 2
   maxPullVelocity: 5
   maxPullDuration: 3
   holdToGrapple: 0
-  grappleLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
   targetReticle: {fileID: 0}
   grappleRig: {fileID: 3898709995651672378}
   handTarget: {fileID: 3056065105096596221}
   elbowHint: {fileID: 6484891563922531172}
-  handRestLocalPosition: {x: -0.239, y: 0.154, z: 1.533}
+  handRestLocalPosition: {x: 0, y: 0, z: 0}
   stretchCurve:
     serializedVersion: 2
     m_Curve:

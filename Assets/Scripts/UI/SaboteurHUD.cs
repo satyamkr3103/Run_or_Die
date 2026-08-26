@@ -10,24 +10,26 @@ public class SaboteurHUD : MonoBehaviour
 
     private SaboteurEnergy localEnergy;
 
+    private void OnEnable()
+    {
+        FindLocalSaboteur();
+        UpdateUI();
+    }
+
     private void Start()
     {
         FindLocalSaboteur();
-
-        if (localEnergy != null &&
-            energyBar != null)
-        {
-            energyBar.maxValue =
-                localEnergy.GetMaxEnergy();
-        }
+        UpdateUI();
     }
 
     private void Update()
     {
         if (localEnergy == null)
-            return;
+        {
+            FindLocalSaboteur();
+        }
 
-        UpdateEnergy();
+        UpdateUI();
     }
 
     private void FindLocalSaboteur()
@@ -39,36 +41,58 @@ public class SaboteurHUD : MonoBehaviour
 
         foreach (NetworkPlayerRole player in players)
         {
-            if (!player.IsOwner ||
-                !player.IsSaboteur())
+            if (!player.IsOwner || !player.IsSaboteur())
             {
                 continue;
             }
 
-            localEnergy =
-                player.GetComponent<SaboteurEnergy>();
-
+            localEnergy = player.GetComponent<SaboteurEnergy>();
+            if (localEnergy != null && energyBar != null)
+            {
+                energyBar.maxValue = localEnergy.GetMaxEnergy();
+            }
             return;
+        }
+
+        // Fallback: In singleplayer or before role replication completes, find any active SaboteurEnergy
+        if (localEnergy == null)
+        {
+            SaboteurEnergy[] energies = FindObjectsByType<SaboteurEnergy>(FindObjectsSortMode.None);
+            foreach (SaboteurEnergy energy in energies)
+            {
+                if (!energy.IsSpawned || energy.IsOwner)
+                {
+                    localEnergy = energy;
+                    if (energyBar != null)
+                    {
+                        energyBar.maxValue = localEnergy.GetMaxEnergy();
+                    }
+                    return;
+                }
+            }
         }
     }
 
-    private void UpdateEnergy()
+    private void UpdateUI()
     {
-        float current =
-            localEnergy.GetCurrentEnergy();
+        if (localEnergy == null)
+            return;
+
+        float current = localEnergy.GetCurrentEnergy();
+        float max = localEnergy.GetMaxEnergy();
 
         if (energyBar != null)
         {
+            if (energyBar.maxValue != max)
+            {
+                energyBar.maxValue = max;
+            }
             energyBar.value = current;
         }
 
         if (energyText != null)
         {
-            float max =
-                localEnergy.GetMaxEnergy();
-
-            energyText.text =
-                $"{current:F0} / {max:F0}";
+            energyText.text = $"{Mathf.FloorToInt(current)} / {Mathf.FloorToInt(max)}";
         }
     }
 }

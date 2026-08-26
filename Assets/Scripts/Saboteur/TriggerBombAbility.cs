@@ -6,8 +6,14 @@ public class TriggerBombAbility : NetworkBehaviour
     [Header("Energy & Cooldown")]
     [SerializeField] private float energyCost = 20f;
 
-    [Header("Targeting")]
-    [SerializeField] private float searchRadius = 4f;
+    [Header("Targeting & Blast")]
+    [SerializeField] private float searchRadius = 6f;
+    [SerializeField] private float blastRadius = 5f;
+    [SerializeField] private float runnerDamage = 45f;
+
+    [Header("Visuals")]
+    [SerializeField] private GameObject explosionPrefab;
+    [SerializeField] private GameObject saboteurMarkerPrefab;
 
     [Header("References")]
     [SerializeField] private SaboteurEnergy energy;
@@ -25,87 +31,101 @@ public class TriggerBombAbility : NetworkBehaviour
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
             return;
 
-        if (FindTargetBridge(targetPosition, out DestroyablePair pair, out int bridgeIndex))
+        if (IsServer || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
         {
-            if (IsServer)
-            {
-                ApplyTriggerBomb(pair, bridgeIndex);
-            }
-            else
-            {
-                NetworkObject netObj = pair.GetComponent<NetworkObject>();
-                if (netObj != null)
-                {
-                    RequestTriggerBombRpc(netObj.NetworkObjectId, bridgeIndex);
-                }
-                else
-                {
-                    RequestTriggerBombByPositionRpc(targetPosition);
-                }
-            }
+            PerformTriggerBomb(targetPosition);
+        }
+        else
+        {
+            RequestTriggerBombRpc(targetPosition);
         }
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    private void RequestTriggerBombRpc(ulong pairNetworkId, int bridgeIndex)
+    private void RequestTriggerBombRpc(Vector3 targetPosition)
     {
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
             return;
 
-        if (!NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(pairNetworkId, out NetworkObject netObj))
-            return;
-
-        DestroyablePair pair = netObj.GetComponent<DestroyablePair>();
-        if (pair == null)
-            return;
-
-        ApplyTriggerBomb(pair, bridgeIndex);
+        PerformTriggerBomb(targetPosition);
     }
 
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    private void RequestTriggerBombByPositionRpc(Vector3 position)
+    private void PerformTriggerBomb(Vector3 targetPosition)
     {
-        if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
-            return;
-
-        if (FindTargetBridge(position, out DestroyablePair pair, out int bridgeIndex))
-        {
-            ApplyTriggerBomb(pair, bridgeIndex);
-        }
-    }
-
-    private void ApplyTriggerBomb(DestroyablePair pair, int bridgeIndex)
-    {
-        if (!IsServer || pair == null)
-            return;
-
         if (energy != null && !energy.TryUseEnergy(energyCost))
             return;
 
-        pair.ArmTriggerBomb(bridgeIndex);
-        SyncTriggerBombRpc(pair.transform.position, bridgeIndex);
-    }
+        DestroyableObject targetObj = FindDestroyableNear(targetPosition, searchRadius);
 
-    [Rpc(SendTo.Everyone)]
-    private void SyncTriggerBombRpc(Vector3 pairPos, int bridgeIndex)
-    {
-        DestroyablePair[] pairs = FindObjectsByType<DestroyablePair>(FindObjectsSortMode.None);
-        foreach (DestroyablePair pair in pairs)
+        if (targetObj != null)
         {
-            if (Vector3.Distance(pair.transform.position, pairPos) < 1f)
+            // If already armed, detonate immediately (remote manual trigger)
+            TriggerBombTrap existingTrap = targetObj.GetComponent<TriggerBombTrap>();
+            if (existingTrap != null && existingTrap.IsArmed)
             {
-                pair.ArmTriggerBomb(bridgeIndex);
-                break;
+                existingTrap.Detonate();
+                SyncDetonateRpc(targetObj.transform.position);
+                return;
             }
+
+            // Arm the target DestroyableObject
+            TriggerBombTrap trap = targetObj.gameObject.AddComponent<TriggerBombTrap>();
+            trap.Initialize(targetObj, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
+
+            SyncArmObjectRpc(targetObj.transform.position);
+        }
+        else
+        {
+            // Standalone trigger bomb landmine at targetPosition
+            GameObject trapObj = new GameObject("TriggerBomb_Mine");
+            trapObj.transform.position = targetPosition;
+
+            TriggerBombTrap trap = trapObj.AddComponent<TriggerBombTrap>();
+            trap.Initialize(null, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
+
+            SyncArmPositionRpc(targetPosition);
         }
     }
 
-    private bool FindTargetBridge(Vector3 position, out DestroyablePair foundPair, out int foundIndex)
+    [Rpc(SendTo.Everyone)]
+    private void SyncArmObjectRpc(Vector3 objectPos)
     {
-        foundPair = null;
-        foundIndex = 0;
+        if (IsServer) return; // Server already armed it
 
-        Collider[] hits = Physics.OverlapSphere(position, searchRadius, Physics.AllLayers, QueryTriggerInteraction.Collide);
+        DestroyableObject targetObj = FindDestroyableNear(objectPos, 1.5f);
+        if (targetObj != null)
+        {
+            TriggerBombTrap trap = targetObj.GetComponent<TriggerBombTrap>() ?? targetObj.gameObject.AddComponent<TriggerBombTrap>();
+            trap.Initialize(targetObj, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
+        }
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void SyncArmPositionRpc(Vector3 position)
+    {
+        if (IsServer) return; // Server already armed it
+
+        GameObject trapObj = new GameObject("TriggerBomb_Mine");
+        trapObj.transform.position = position;
+
+        TriggerBombTrap trap = trapObj.AddComponent<TriggerBombTrap>();
+        trap.Initialize(null, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void SyncDetonateRpc(Vector3 position)
+    {
+        if (explosionPrefab != null)
+        {
+            GameObject explosion = Instantiate(explosionPrefab, position, Quaternion.identity);
+            Destroy(explosion, 3f);
+        }
+    }
+
+    private DestroyableObject FindDestroyableNear(Vector3 position, float radius)
+    {
+        Collider[] hits = Physics.OverlapSphere(position, radius, Physics.AllLayers, QueryTriggerInteraction.Collide);
+        DestroyableObject closest = null;
         float closestDist = float.MaxValue;
 
         foreach (Collider hit in hits)
@@ -113,61 +133,29 @@ public class TriggerBombAbility : NetworkBehaviour
             DestroyableObject destroyable = hit.GetComponentInParent<DestroyableObject>();
             if (destroyable != null)
             {
-                DestroyablePair pair = destroyable.GetComponentInParent<DestroyablePair>() ?? FindPairForDestroyable(destroyable);
-                if (pair != null)
+                float dist = Vector3.Distance(hit.transform.position, position);
+                if (dist < closestDist)
                 {
-                    int index = (pair.ObjectB == destroyable) ? 1 : 0;
-                    float dist = Vector3.Distance(hit.transform.position, position);
-                    if (dist < closestDist)
-                    {
-                        closestDist = dist;
-                        foundPair = pair;
-                        foundIndex = index;
-                    }
+                    closestDist = dist;
+                    closest = destroyable;
                 }
             }
         }
 
-        if (foundPair == null)
+        if (closest == null)
         {
-            DestroyablePair[] allPairs = FindObjectsByType<DestroyablePair>(FindObjectsSortMode.None);
-            foreach (DestroyablePair pair in allPairs)
+            DestroyableObject[] allObjects = FindObjectsByType<DestroyableObject>(FindObjectsSortMode.None);
+            foreach (DestroyableObject obj in allObjects)
             {
-                if (pair.ObjectA != null)
+                float dist = Vector3.Distance(obj.transform.position, position);
+                if (dist < radius && dist < closestDist)
                 {
-                    float distA = Vector3.Distance(pair.ObjectA.transform.position, position);
-                    if (distA < searchRadius && distA < closestDist)
-                    {
-                        closestDist = distA;
-                        foundPair = pair;
-                        foundIndex = 0;
-                    }
-                }
-
-                if (pair.ObjectB != null)
-                {
-                    float distB = Vector3.Distance(pair.ObjectB.transform.position, position);
-                    if (distB < searchRadius && distB < closestDist)
-                    {
-                        closestDist = distB;
-                        foundPair = pair;
-                        foundIndex = 1;
-                    }
+                    closestDist = dist;
+                    closest = obj;
                 }
             }
         }
 
-        return foundPair != null;
-    }
-
-    private DestroyablePair FindPairForDestroyable(DestroyableObject destroyable)
-    {
-        DestroyablePair[] allPairs = FindObjectsByType<DestroyablePair>(FindObjectsSortMode.None);
-        foreach (DestroyablePair pair in allPairs)
-        {
-            if (pair.ObjectA == destroyable || pair.ObjectB == destroyable)
-                return pair;
-        }
-        return null;
+        return closest;
     }
 }

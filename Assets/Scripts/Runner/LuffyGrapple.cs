@@ -123,6 +123,9 @@ public class LuffyGrapple : NetworkBehaviour
     private NetworkPlayerRole playerRole;
     private PlayerInputActions inputActions;
     private Transform cameraTransform;
+    private CameraPerspectiveSwitcher cameraSwitcher;
+    private bool autoSwitchedCameraForGrapple = false;
+    private bool waitingForGrappleLanding = false;
 
     private bool inputEnabled;
     private TwoBoneIKConstraint twoBoneIK;
@@ -297,12 +300,19 @@ public class LuffyGrapple : NetworkBehaviour
 
     private void SetupCamera()
     {
-        if (cameraTransform != null) return;
-
-        Camera mainCamera = Camera.main;
-        if (mainCamera != null)
+        if (cameraTransform == null)
         {
-            cameraTransform = mainCamera.transform;
+            Camera mainCamera = Camera.main;
+            if (mainCamera != null)
+            {
+                cameraTransform = mainCamera.transform;
+                cameraSwitcher = mainCamera.GetComponent<CameraPerspectiveSwitcher>();
+            }
+        }
+
+        if (cameraSwitcher == null)
+        {
+            cameraSwitcher = FindFirstObjectByType<CameraPerspectiveSwitcher>(FindObjectsInactive.Include);
         }
     }
 
@@ -589,6 +599,18 @@ public class LuffyGrapple : NetworkBehaviour
                     grappleVisual.ShowLine();
                 if (animationController != null)
                     animationController.PlayGrappleAnimation();
+
+                // Trigger zoom transition to First Person Perspective on local runner
+                if (!IsSpawned || IsOwner)
+                {
+                    SetupCamera();
+                    if (cameraSwitcher != null && !cameraSwitcher.IsFirstPerson())
+                    {
+                        autoSwitchedCameraForGrapple = true;
+                        cameraSwitcher.SetCameraMode(CameraPerspectiveSwitcher.CameraMode.FirstPerson, smooth: true);
+                    }
+                    waitingForGrappleLanding = true;
+                }
                 break;
 
             case GrappleState.Attached:
@@ -659,6 +681,7 @@ public class LuffyGrapple : NetworkBehaviour
     {
         UpdateRigWeight();
         UpdateTargetReticle();
+        UpdateGrappleCameraLanding();
 
         switch (localState)
         {
@@ -681,6 +704,38 @@ public class LuffyGrapple : NetworkBehaviour
             case GrappleState.Cooldown:
                 UpdateCooldown();
                 break;
+        }
+    }
+
+    private void UpdateGrappleCameraLanding()
+    {
+        if (!waitingForGrappleLanding) return;
+        if (IsSpawned && !IsOwner) return;
+
+        // Keep FPP while in active pull / stretch / attached phase
+        if (localState == GrappleState.Stretching ||
+            localState == GrappleState.Attached ||
+            localState == GrappleState.Pulling)
+        {
+            return;
+        }
+
+        // Active grapple pull has released. Check if player has landed.
+        bool isGrounded = (runnerMovement != null) ? runnerMovement.IsGrounded() : true;
+
+        if (isGrounded)
+        {
+            waitingForGrappleLanding = false;
+
+            if (autoSwitchedCameraForGrapple)
+            {
+                SetupCamera();
+                if (cameraSwitcher != null)
+                {
+                    cameraSwitcher.SetCameraMode(CameraPerspectiveSwitcher.CameraMode.ThirdPerson, smooth: true);
+                }
+                autoSwitchedCameraForGrapple = false;
+            }
         }
     }
 
@@ -1033,6 +1088,17 @@ public class LuffyGrapple : NetworkBehaviour
         if (handTarget != null) handTarget.localPosition = handRestLocalPosition;
         if (grappleVisual != null) grappleVisual.HideLine();
         if (targetReticle != null) targetReticle.Hide();
+
+        if (autoSwitchedCameraForGrapple && (!IsSpawned || IsOwner))
+        {
+            SetupCamera();
+            if (cameraSwitcher != null)
+            {
+                cameraSwitcher.SetCameraMode(CameraPerspectiveSwitcher.CameraMode.ThirdPerson, smooth: true);
+            }
+            autoSwitchedCameraForGrapple = false;
+        }
+        waitingForGrappleLanding = false;
     }
 
     public void ResetGrapple()

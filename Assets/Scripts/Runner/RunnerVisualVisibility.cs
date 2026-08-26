@@ -55,6 +55,8 @@ public class RunnerVisualVisibility : NetworkBehaviour
         {
             cameraSwitcher.OnPerspectiveChanged -= OnPerspectiveChanged;
             cameraSwitcher.OnPerspectiveChanged += OnPerspectiveChanged;
+            cameraSwitcher.OnLocalMeshVisibilityChanged -= OnLocalMeshVisibilityChanged;
+            cameraSwitcher.OnLocalMeshVisibilityChanged += OnLocalMeshVisibilityChanged;
             currentPerspective = cameraSwitcher.GetCurrentMode();
         }
     }
@@ -64,6 +66,7 @@ public class RunnerVisualVisibility : NetworkBehaviour
         if (cameraSwitcher != null)
         {
             cameraSwitcher.OnPerspectiveChanged -= OnPerspectiveChanged;
+            cameraSwitcher.OnLocalMeshVisibilityChanged -= OnLocalMeshVisibilityChanged;
         }
     }
 
@@ -73,10 +76,27 @@ public class RunnerVisualVisibility : NetworkBehaviour
         ApplyVisibility();
     }
 
+    private void OnLocalMeshVisibilityChanged(bool isVisible)
+    {
+        SetMeshVisibility(isVisible);
+    }
+
     public void SetPerspective(CameraPerspectiveSwitcher.CameraMode mode)
     {
         currentPerspective = mode;
         ApplyVisibility();
+    }
+
+    public void SetMeshVisibility(bool isVisible)
+    {
+        if (!IsLocalRunner()) return;
+
+        SetRenderer(runnerLocalRenderer, isVisible);
+        if (additionalLocalRenderers != null)
+        {
+            foreach (var rend in additionalLocalRenderers)
+                SetRenderer(rend, isVisible);
+        }
     }
 
     private bool IsLocalRunner()

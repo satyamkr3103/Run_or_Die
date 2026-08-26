@@ -69,22 +69,17 @@ public class ThirdPersonCamera : MonoBehaviour
     public float GetYaw() => yaw;
     public float GetPitch() => pitch;
 
-    private void Update()
+    public void UpdateLook(Vector2 input)
     {
-        if (target == null)
-            return;
-
-        lookInput = inputActions.Player.Look.ReadValue<Vector2>();
-
-        yaw += lookInput.x * sensitivity * Time.deltaTime;
-        pitch -= lookInput.y * sensitivity * Time.deltaTime;
+        yaw += input.x * sensitivity * Time.deltaTime;
+        pitch -= input.y * sensitivity * Time.deltaTime;
         pitch = Mathf.Clamp(pitch, minVerticalAngle, maxVerticalAngle);
     }
 
-    private void LateUpdate()
+    public (Vector3 position, Quaternion rotation) CalculateCameraTransform()
     {
         if (target == null)
-            return;
+            return (transform.position, transform.rotation);
 
         Quaternion targetRotation = Quaternion.Euler(pitch, yaw, 0f);
         currentRotation = Quaternion.Slerp(currentRotation, targetRotation, 1f - Mathf.Exp(-rotationSmoothSpeed * Time.deltaTime));
@@ -126,7 +121,26 @@ public class ThirdPersonCamera : MonoBehaviour
         float smoothSpeed = (targetDistance < currentDistance) ? zoomInSmoothSpeed : zoomOutSmoothSpeed;
         currentDistance = Mathf.Lerp(currentDistance, targetDistance, 1f - Mathf.Exp(-smoothSpeed * Time.deltaTime));
 
-        transform.position = pivotPosition + lookDirection * currentDistance;
-        transform.rotation = currentRotation;
+        Vector3 calculatedPosition = pivotPosition + lookDirection * currentDistance;
+        return (calculatedPosition, currentRotation);
+    }
+
+    private void Update()
+    {
+        if (target == null)
+            return;
+
+        lookInput = inputActions.Player.Look.ReadValue<Vector2>();
+        UpdateLook(lookInput);
+    }
+
+    private void LateUpdate()
+    {
+        if (target == null)
+            return;
+
+        var (calculatedPosition, calculatedRotation) = CalculateCameraTransform();
+        transform.position = calculatedPosition;
+        transform.rotation = calculatedRotation;
     }
 }

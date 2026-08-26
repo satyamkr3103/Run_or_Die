@@ -60,6 +60,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3932507814103716253, guid: d682c4b9f59e203408d9a5f91f4f5941, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.08
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: d682c4b9f59e203408d9a5f91f4f5941, type: 3}
       propertyPath: m_Name
       value: corridor_spike_trap
