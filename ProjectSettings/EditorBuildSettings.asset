@@ -6,8 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: e8956e9df5c1012479560f3f0386b5e3
+  - enabled: 1
     path: Assets/Scenes/Prototype.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Scenes/WaterRescueScene.unity
+    guid: ed0f0cf176735b74395d8a8d6e72628a
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 070aca30850507e4ab18c5ee17f88e31, type: 3}
   m_UseUCBPForAssetBundles: 0

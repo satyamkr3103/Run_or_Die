@@ -13,6 +13,11 @@ public class LuffyGrappleVisual : MonoBehaviour
     [SerializeField] private Transform forearmBone;
     [SerializeField] private Transform shoulderPoint;
 
+    [Header("Right Shoulder Origin")]
+    [Tooltip("Target right shoulder transform for the grapple line renderer starting point.")]
+    [SerializeField] private Transform rightShoulderPoint;
+    [SerializeField] private Vector3 rightShoulderOffset = Vector3.zero;
+
     [Header("Stretch Deformation")]
     [SerializeField] private float maxBoneStretchScale = 3.5f;
     [SerializeField] private float boneStretchStartDistance = 1.5f;
@@ -40,8 +45,35 @@ public class LuffyGrappleVisual : MonoBehaviour
 
         SetupLineRenderer();
         CacheOriginalBoneScales();
+        FindRightShoulderIfNull();
 
         initialized = true;
+    }
+
+    private void FindRightShoulderIfNull()
+    {
+        if (rightShoulderPoint == null)
+        {
+            rightShoulderPoint = FindChildRecursive(transform, "Shoulder.R") ??
+                                 FindChildRecursive(transform, "UpperArm.R") ??
+                                 FindChildRecursive(transform, "RightShoulder") ??
+                                 FindChildRecursive(transform, "RightArm");
+        }
+    }
+
+    private Transform FindChildRecursive(Transform parent, string boneName)
+    {
+        if (parent == null) return null;
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+            if (child.name.Equals(boneName, System.StringComparison.OrdinalIgnoreCase))
+                return child;
+
+            Transform found = FindChildRecursive(child, boneName);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private void SetupLineRenderer()
@@ -207,13 +239,17 @@ public class LuffyGrappleVisual : MonoBehaviour
 
     private Vector3 GetShoulderWorldPosition()
     {
-        if (shoulderPoint != null)
+        if (rightShoulderPoint != null)
+            return rightShoulderPoint.position + rightShoulderPoint.TransformDirection(rightShoulderOffset);
+
+        FindRightShoulderIfNull();
+        if (rightShoulderPoint != null)
+            return rightShoulderPoint.position + rightShoulderPoint.TransformDirection(rightShoulderOffset);
+
+        if (shoulderPoint != null && (shoulderPoint.name.Contains(".R") || shoulderPoint.name.ToLower().Contains("right")))
             return shoulderPoint.position;
 
-        if (upperArmBone != null)
-            return upperArmBone.position;
-
-        return transform.position + Vector3.up * 1.3f;
+        return transform.position + Vector3.up * 1.25f + transform.right * 0.3f + transform.forward * 0.1f;
     }
 
     private void OnDestroy()

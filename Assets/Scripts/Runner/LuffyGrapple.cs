@@ -55,7 +55,6 @@ public class LuffyGrapple : NetworkBehaviour
     [SerializeField] private bool holdToGrapple = false;
 
     [Header("Target Settings")]
-
     [Tooltip("Target reticle component. Auto-created if left empty.")]
     [SerializeField] private LuffyGrappleReticle targetReticle;
 
@@ -63,15 +62,18 @@ public class LuffyGrapple : NetworkBehaviour
     [Tooltip("The Rig component on the GrappleRig child object.")]
     [SerializeField] private Rig grappleRig;
 
-    [Tooltip("The LeftHandTarget transform (IK target).")]
+    [Tooltip("The hand target transform (IK target).")]
     [SerializeField] private Transform handTarget;
 
-    [Tooltip("The LeftElbowHint transform (IK hint).")]
+    [Tooltip("The elbow hint transform (IK hint).")]
     [SerializeField] private Transform elbowHint;
+
+    [Tooltip("Optional transform for the Right Shoulder bone (auto-found if null).")]
+    [SerializeField] private Transform rightShoulderBone;
 
     [Tooltip("Rest position of the hand target (local to GrappleRig parent).")]
     [SerializeField] private Vector3 handRestLocalPosition =
-        new Vector3(-0.239f, 0.154f, 1.533f);
+        new Vector3(0.239f, 0.154f, 1.533f);
 
     [Header("Visual Settings")]
     [Tooltip("Easing curve for the stretch phase.")]
@@ -298,6 +300,31 @@ public class LuffyGrapple : NetworkBehaviour
         inputEnabled = false;
     }
 
+    public void SetRescueLock(bool locked)
+    {
+        if (locked)
+        {
+            if (IsGrappling())
+            {
+                RequestCancelGrapple();
+            }
+
+            DisableInput();
+
+            if (targetReticle != null)
+            {
+                targetReticle.Hide();
+            }
+        }
+        else
+        {
+            if (IsOwner && playerRole != null && playerRole.IsRunner())
+            {
+                EnableInput();
+            }
+        }
+    }
+
     private void SetupCamera()
     {
         if (cameraTransform == null)
@@ -320,6 +347,10 @@ public class LuffyGrapple : NetworkBehaviour
         UnityEngine.InputSystem.InputAction.CallbackContext context)
     {
         if (IsSpawned && !IsOwner) return;
+
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive) return;
+
+        if (runnerMovement != null && !runnerMovement.CanControl()) return;
 
         if (localState == GrappleState.Idle)
         {
@@ -359,6 +390,9 @@ public class LuffyGrapple : NetworkBehaviour
     private bool CanGrapple()
     {
         if (localState != GrappleState.Idle)
+            return false;
+
+        if (runnerMovement != null && !runnerMovement.CanControl())
             return false;
 
         if (playerRole != null && !playerRole.IsRunner())
@@ -410,10 +444,8 @@ public class LuffyGrapple : NetworkBehaviour
             if (IsMyCollider(h.collider)) continue;
             if (h.collider.isTrigger) continue;
 
-            // Reject surfaces marked as non-grappleable (e.g. mountain hazard terrain)
             if (h.collider.GetComponentInParent<NonGrappleableSurface>() != null) continue;
 
-            // Validate using GrappleableSurface marker component
             if (h.collider.GetComponentInParent<GrappleableSurface>() == null) continue;
 
             validHit = h;
@@ -480,7 +512,7 @@ public class LuffyGrapple : NetworkBehaviour
         }
     }
 
-    private void RequestCancelGrapple()
+    public void RequestCancelGrapple()
     {
         if (IsSpawned)
         {
@@ -567,6 +599,9 @@ public class LuffyGrapple : NetworkBehaviour
     {
         if (from == GrappleState.Pulling)
         {
+            GameAudio.StopGrapplePullLoop();
+            GameAudio.PlayGrappleSnap(transform.position);
+
             if (runnerMovement != null)
                 runnerMovement.SetGrappleOverride(false);
 
@@ -587,6 +622,8 @@ public class LuffyGrapple : NetworkBehaviour
                 break;
 
             case GrappleState.Stretching:
+                GameAudio.PlayGrappleStretch(transform.position);
+
                 if (IsSpawned)
                 {
                     grappleTarget = networkTargetPosition.Value;
@@ -600,7 +637,6 @@ public class LuffyGrapple : NetworkBehaviour
                 if (animationController != null)
                     animationController.PlayGrappleAnimation();
 
-                // Trigger zoom transition to First Person Perspective on local runner
                 if (!IsSpawned || IsOwner)
                 {
                     SetupCamera();
@@ -615,10 +651,12 @@ public class LuffyGrapple : NetworkBehaviour
 
             case GrappleState.Attached:
                 stretchProgress = 1f;
+                GameAudio.PlayGrappleLatch(grappleTarget);
                 break;
 
             case GrappleState.Pulling:
                 pullTimer = 0f;
+                GameAudio.StartGrapplePullLoop(transform.position);
                 if (runnerMovement != null)
                     runnerMovement.SetGrappleOverride(true);
 
@@ -712,7 +750,6 @@ public class LuffyGrapple : NetworkBehaviour
         if (!waitingForGrappleLanding) return;
         if (IsSpawned && !IsOwner) return;
 
-        // Keep FPP while in active pull / stretch / attached phase
         if (localState == GrappleState.Stretching ||
             localState == GrappleState.Attached ||
             localState == GrappleState.Pulling)
@@ -720,7 +757,6 @@ public class LuffyGrapple : NetworkBehaviour
             return;
         }
 
-        // Active grapple pull has released. Check if player has landed.
         bool isGrounded = (runnerMovement != null) ? runnerMovement.IsGrounded() : true;
 
         if (isGrounded)
@@ -743,6 +779,18 @@ public class LuffyGrapple : NetworkBehaviour
     {
         if (targetReticle == null) return;
         if (IsSpawned && !IsOwner)
+        {
+            targetReticle.Hide();
+            return;
+        }
+
+        if (runnerMovement != null && !runnerMovement.CanControl())
+        {
+            targetReticle.Hide();
+            return;
+        }
+
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive)
         {
             targetReticle.Hide();
             return;
@@ -1047,8 +1095,9 @@ public class LuffyGrapple : NetworkBehaviour
 
         Vector3 back = -transform.forward;
         Vector3 down = -transform.up;
+        Vector3 outward = transform.right * 0.25f;
 
-        elbowHint.position = midpoint + back * 0.3f + down * 0.2f;
+        elbowHint.position = midpoint + back * 0.3f + down * 0.2f + outward;
     }
 
     private Vector3 GetHandRestWorldPosition()
@@ -1066,11 +1115,45 @@ public class LuffyGrapple : NetworkBehaviour
 
     private Vector3 GetShoulderWorldPosition()
     {
-        return transform.position + Vector3.up * 1.25f - transform.right * 0.3f + transform.forward * 0.1f;
+        Transform rShoulder = FindRightShoulderTransform();
+        if (rShoulder != null)
+        {
+            return rShoulder.position;
+        }
+
+        return transform.position + Vector3.up * 1.25f + transform.right * 0.3f + transform.forward * 0.1f;
+    }
+
+    private Transform FindRightShoulderTransform()
+    {
+        if (rightShoulderBone != null) return rightShoulderBone;
+
+        rightShoulderBone = FindChildRecursive(transform, "Shoulder.R") ??
+                            FindChildRecursive(transform, "UpperArm.R") ??
+                            FindChildRecursive(transform, "RightShoulder") ??
+                            FindChildRecursive(transform, "RightArm");
+        return rightShoulderBone;
+    }
+
+    private Transform FindChildRecursive(Transform parent, string boneName)
+    {
+        if (parent == null) return null;
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+            if (child.name.Equals(boneName, System.StringComparison.OrdinalIgnoreCase))
+                return child;
+
+            Transform found = FindChildRecursive(child, boneName);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private void CancelGrappleLocal()
     {
+        GameAudio.StopGrapplePullLoop();
+
         if (localState == GrappleState.Pulling)
         {
             if (runnerMovement != null)

@@ -105,11 +105,9 @@ public class ThirdPersonCamera : MonoBehaviour
             {
                 RaycastHit hit = hits[i];
 
-                // Skip the player's own colliders
                 if (target != null && hit.collider.transform.root == target.root)
                     continue;
 
-                // Only block camera on surfaces with CameraCollisionSurface
                 if (hit.collider.GetComponentInParent<CameraCollisionSurface>() == null)
                     continue;
 

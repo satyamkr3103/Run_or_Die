@@ -99,7 +99,11 @@ public class PushBlastAbility : NetworkBehaviour
 
         foreach (Collider objectHit in objectsHit)
         {
-            if (!objectHit.CompareTag("Player"))
+            bool isPlayer = objectHit.CompareTag("Player") ||
+                            (objectHit.transform.root != null && objectHit.transform.root.CompareTag("Player")) ||
+                            objectHit.GetComponentInParent<PlayerHealth>() != null;
+
+            if (!isPlayer)
                 continue;
 
             RunnerShield shield =
@@ -112,7 +116,7 @@ public class PushBlastAbility : NetworkBehaviour
             }
 
             Rigidbody targetRigidbody =
-                objectHit.GetComponent<Rigidbody>();
+                objectHit.GetComponentInParent<Rigidbody>();
 
             if (targetRigidbody == null)
                 continue;
@@ -140,9 +144,6 @@ public class PushBlastAbility : NetworkBehaviour
 
             if (netObj != null)
             {
-                // Send force and knockback to all clients so
-                // the owning client applies the impulse on its
-                // authoritative Rigidbody
                 ApplyPushBlastRpc(
                     netObj.NetworkObjectId,
                     force,
@@ -184,11 +185,27 @@ public class PushBlastAbility : NetworkBehaviour
         {
             runnerMovement.ApplyKnockback(duration);
         }
+
+        RunnerAnimationController animController =
+            netObj.GetComponent<RunnerAnimationController>();
+
+        if (animController != null)
+        {
+            animController.PlayHitReaction();
+        }
+
+        if (netObj.IsOwner)
+        {
+            CameraShake.Shake(0.34f, 0.75f, 1.35f);
+        }
     }
 
     [Rpc(SendTo.Everyone)]
     private void ShowBlastRpc(Vector3 position)
     {
+        CameraShake.ShakePushBlast(position);
+        GameAudio.PlayPushBlast(position);
+
         if (blastPrefab == null)
             return;
 

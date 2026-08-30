@@ -45,13 +45,29 @@ public class NetworkPlayerSpawner : MonoBehaviour
             return;
         }
 
+        bool hostIsSaboteur = NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient;
+
         if (clientId == NetworkManager.ServerClientId)
         {
-            SpawnRunner(clientId);
+            if (hostIsSaboteur)
+            {
+                SpawnSaboteur(clientId);
+            }
+            else
+            {
+                SpawnRunner(clientId);
+            }
         }
         else
         {
-            SpawnSaboteur(clientId);
+            if (hostIsSaboteur)
+            {
+                SpawnRunner(clientId);
+            }
+            else
+            {
+                SpawnSaboteur(clientId);
+            }
         }
     }
 
@@ -106,8 +122,6 @@ public class NetworkPlayerSpawner : MonoBehaviour
             return;
         }
 
-        // Ensure Rigidbody doesn't override position
-        // before the network sync happens
         Rigidbody rb =
             playerObject.GetComponent<Rigidbody>();
 

@@ -27,6 +27,11 @@ public class PlayerDeath : NetworkBehaviour
             return;
         }
 
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive)
+        {
+            return;
+        }
+
         if (transform.position.y <= deathHeight)
         {
             Die();

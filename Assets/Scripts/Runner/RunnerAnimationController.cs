@@ -14,6 +14,13 @@ public class RunnerAnimationController : NetworkBehaviour
     [SerializeField] private float fallVelocityThreshold = -2.0f;
     [SerializeField] private float minAirTimeForLanding = 0.2f;
 
+    [Header("Rescue & Sky Fall Animations (Optional Overrides)")]
+    [Tooltip("Optional custom animation clip for drowning (defaults to Falling Into Pool in Animator).")]
+    [SerializeField] private AnimationClip customDrowningClip;
+
+    [Tooltip("Optional custom animation clip for sky falling (defaults to Falling in Animator).")]
+    [SerializeField] private AnimationClip customFallingClip;
+
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int IsSprintingHash = Animator.StringToHash("IsSprinting");
     private static readonly int IsRunningHash = Animator.StringToHash("IsRunning");
@@ -22,6 +29,7 @@ public class RunnerAnimationController : NetworkBehaviour
     private static readonly int VerticalVelocityHash = Animator.StringToHash("VerticalVelocity");
     private static readonly int VerticalVeShortHash = Animator.StringToHash("VerticalVe");
     private static readonly int IsFallingHash = Animator.StringToHash("IsFalling");
+    private static readonly int IsDrowningHash = Animator.StringToHash("IsDrowning");
     private static readonly int JumpHash = Animator.StringToHash("Jump");
     private static readonly int LandHash = Animator.StringToHash("Land");
     private static readonly int DefeatedHash = Animator.StringToHash("Defeated");
@@ -31,10 +39,29 @@ public class RunnerAnimationController : NetworkBehaviour
     private static readonly int IsGrapplingHash = Animator.StringToHash("IsGrappling");
     private static readonly int ArmLiftHash = Animator.StringToHash("ArmLift");
     private static readonly int ShootGrappleHash = Animator.StringToHash("ShootGrapple");
+    private static readonly int HitHash = Animator.StringToHash("Hit");
 
     private Rigidbody rb;
     private RunnerMovement movement;
     private PlayerHealth health;
+
+    private readonly NetworkVariable<float> networkSpeed =
+        new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    private readonly NetworkVariable<bool> networkIsGrounded =
+        new NetworkVariable<bool>(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    private readonly NetworkVariable<bool> networkIsSprinting =
+        new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    private readonly NetworkVariable<bool> networkIsFalling =
+        new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    private readonly NetworkVariable<bool> networkIsDrowning =
+        new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+    private readonly NetworkVariable<bool> networkIsGrappling =
+        new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
     private readonly System.Collections.Generic.HashSet<int> validParameterHashes =
         new System.Collections.Generic.HashSet<int>();
@@ -43,6 +70,8 @@ public class RunnerAnimationController : NetworkBehaviour
     private float airTime;
     private bool wasGrounded = true;
     private bool isDead;
+    private bool isJumping;
+    private float jumpTimer;
 
     private void Awake()
     {
@@ -53,6 +82,14 @@ public class RunnerAnimationController : NetworkBehaviour
         if (animator == null)
         {
             animator = GetComponentInChildren<Animator>();
+        }
+
+        if (animator != null && (customDrowningClip != null || customFallingClip != null))
+        {
+            var overrideController = new AnimatorOverrideController(animator.runtimeAnimatorController);
+            if (customDrowningClip != null) overrideController["Falling Into Pool (1)"] = customDrowningClip;
+            if (customFallingClip != null) overrideController["Falling"] = customFallingClip;
+            animator.runtimeAnimatorController = overrideController;
         }
 
         CacheAnimatorParameters();
@@ -86,6 +123,11 @@ public class RunnerAnimationController : NetworkBehaviour
         if (health != null)
         {
             health.OnDied += HandleDeath;
+        }
+
+        if (!IsOwner)
+        {
+            ApplyNetworkAnimationValues();
         }
     }
 
@@ -165,8 +207,72 @@ public class RunnerAnimationController : NetworkBehaviour
         if (isDead)
             return;
 
-        UpdateLocomotion();
-        UpdateAirborneState();
+        bool isDrowning = false;
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive)
+        {
+            WaterRescueState state = WaterRescueManager.Instance.CurrentState;
+            isDrowning = state == WaterRescueState.Falling ||
+                         state == WaterRescueState.Drowning ||
+                         state == WaterRescueState.Contest ||
+                         state == WaterRescueState.LaboonRescue;
+        }
+
+        SafeSetBool(IsDrowningHash, isDrowning);
+
+        if (!IsSpawned || IsOwner)
+        {
+            UpdateLocomotion();
+            UpdateAirborneState(isDrowning);
+
+            if (IsSpawned && IsOwner)
+            {
+                SyncNetworkVariables(isDrowning);
+            }
+        }
+        else
+        {
+            ApplyNetworkAnimationValues();
+        }
+    }
+
+    private void SyncNetworkVariables(bool isDrowning)
+    {
+        if (Mathf.Abs(networkSpeed.Value - currentSpeed) > 0.05f)
+            networkSpeed.Value = currentSpeed;
+
+        bool isGrounded = movement != null && movement.IsGrounded();
+        if (networkIsGrounded.Value != isGrounded)
+            networkIsGrounded.Value = isGrounded;
+
+        bool isSprinting = movement != null && movement.IsSprinting;
+        if (networkIsSprinting.Value != isSprinting)
+            networkIsSprinting.Value = isSprinting;
+
+        float verticalVelocity = rb != null ? rb.linearVelocity.y : 0f;
+        bool isFalling = CalculateIsFalling(isGrounded, verticalVelocity, isDrowning);
+        if (networkIsFalling.Value != isFalling)
+            networkIsFalling.Value = isFalling;
+
+        if (networkIsDrowning.Value != isDrowning)
+            networkIsDrowning.Value = isDrowning;
+    }
+
+    private void ApplyNetworkAnimationValues()
+    {
+        SafeSetFloat(SpeedHash, networkSpeed.Value);
+        SafeSetBool(IsGroundedHash, networkIsGrounded.Value);
+        SafeSetBool(IsGroundeShortHash, networkIsGrounded.Value);
+        SafeSetBool(IsSprintingHash, networkIsSprinting.Value);
+        SafeSetBool(IsRunningHash, networkIsSprinting.Value);
+        SafeSetBool(IsFallingHash, networkIsFalling.Value);
+        SafeSetBool(IsDrowningHash, networkIsDrowning.Value);
+        SafeSetBool(IsGrapplingHash, networkIsGrappling.Value);
+
+        if (!wasGrounded && networkIsGrounded.Value)
+        {
+            SafeSetTrigger(LandHash);
+        }
+        wasGrounded = networkIsGrounded.Value;
     }
 
     private void UpdateLocomotion()
@@ -206,7 +312,22 @@ public class RunnerAnimationController : NetworkBehaviour
         SafeSetBool(IsRunningHash, isSprinting);
     }
 
-    private void UpdateAirborneState()
+    private bool CalculateIsFalling(bool isGrounded, float verticalVelocity, bool isDrowning)
+    {
+        if (isGrounded || isDrowning || isJumping)
+            return false;
+
+        if (animator != null)
+        {
+            AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+            if (state.IsName("Jump") || state.shortNameHash == JumpHash)
+                return false;
+        }
+
+        return airTime > 0.9f || verticalVelocity < (fallVelocityThreshold * 6f);
+    }
+
+    private void UpdateAirborneState(bool isDrowning)
     {
         bool isGrounded = movement != null && movement.IsGrounded();
         float verticalVelocity = rb != null ? rb.linearVelocity.y : 0f;
@@ -217,11 +338,24 @@ public class RunnerAnimationController : NetworkBehaviour
         SafeSetFloat(VerticalVelocityHash, verticalVelocity);
         SafeSetFloat(VerticalVeShortHash, verticalVelocity);
 
+        if (isJumping)
+        {
+            jumpTimer += Time.deltaTime;
+
+            if (isGrounded && jumpTimer > 0.1f)
+            {
+                isJumping = false;
+            }
+            else if (jumpTimer > 1.3f)
+            {
+                isJumping = false;
+            }
+        }
+
         if (!isGrounded)
         {
             airTime += Time.deltaTime;
-
-            bool isFalling = verticalVelocity < fallVelocityThreshold;
+            bool isFalling = CalculateIsFalling(isGrounded, verticalVelocity, isDrowning);
             SafeSetBool(IsFallingHash, isFalling);
         }
         else
@@ -229,10 +363,18 @@ public class RunnerAnimationController : NetworkBehaviour
             if (!wasGrounded && airTime >= minAirTimeForLanding)
             {
                 SafeSetTrigger(LandHash);
-                SafeSetBool(IsFallingHash, false);
+
+                bool isHeavy = airTime >= 0.8f;
+                GameAudio.PlayLanding(transform.position, isHeavy);
+
+                if (isHeavy && IsOwner)
+                {
+                    CameraShake.ShakeLanding();
+                }
             }
 
             airTime = 0f;
+            isJumping = false;
             SafeSetBool(IsFallingHash, false);
         }
 
@@ -243,8 +385,19 @@ public class RunnerAnimationController : NetworkBehaviour
     {
         if (animator != null && !isDead)
         {
+            isJumping = true;
+            jumpTimer = 0f;
+            airTime = 0f;
+
+            SafeSetBool(IsFallingHash, false);
             SafeSetTrigger(JumpHash);
             SafeSetBool(IsGroundedHash, false);
+
+            if (IsSpawned && IsOwner)
+            {
+                networkIsGrounded.Value = false;
+                networkIsFalling.Value = false;
+            }
 
             if (IsServer)
             {
@@ -268,6 +421,11 @@ public class RunnerAnimationController : NetworkBehaviour
     {
         if (!IsOwner && animator != null)
         {
+            isJumping = true;
+            jumpTimer = 0f;
+            airTime = 0f;
+
+            SafeSetBool(IsFallingHash, false);
             SafeSetTrigger(JumpHash);
             SafeSetBool(IsGroundedHash, false);
         }
@@ -304,9 +462,14 @@ public class RunnerAnimationController : NetworkBehaviour
         if (animator != null && !isDead)
         {
             SafeSetTrigger(GrappleHash);
-            SafeSetTrigger(ArmLiftHash);
-            SafeSetTrigger(ShootGrappleHash);
             SafeSetBool(IsGrapplingHash, true);
+            SafeSetTrigger(ShootGrappleHash);
+            SafeSetTrigger(ArmLiftHash);
+
+            if (IsSpawned && IsOwner)
+            {
+                networkIsGrappling.Value = true;
+            }
         }
     }
 
@@ -315,6 +478,19 @@ public class RunnerAnimationController : NetworkBehaviour
         if (animator != null)
         {
             SafeSetBool(IsGrapplingHash, false);
+
+            if (IsSpawned && IsOwner)
+            {
+                networkIsGrappling.Value = false;
+            }
+        }
+    }
+
+    public void PlayHitReaction()
+    {
+        if (animator != null && !isDead)
+        {
+            SafeSetTrigger(HitHash);
         }
     }
 

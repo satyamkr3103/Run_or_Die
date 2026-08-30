@@ -110,6 +110,8 @@ public class RoleCameraManager : NetworkBehaviour
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = false;
         }
+
+        AudioListenerManager.Instance.SetRole(role);
     }
 
     private void SetupRunnerCamera()

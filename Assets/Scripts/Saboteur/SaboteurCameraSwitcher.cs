@@ -31,17 +31,50 @@ public class SaboteurCameraSwitcher : MonoBehaviour
 
     private void Awake()
     {
+        transform.localRotation = Quaternion.identity;
         inputActions = new PlayerInputActions();
+        StripCCTVAudioListeners();
+
+        AudioListener existing = GetComponent<AudioListener>();
+        if (existing != null)
+        {
+            if (Application.isPlaying) Destroy(existing);
+            else DestroyImmediate(existing);
+        }
+    }
+
+    private void StripCCTVAudioListeners()
+    {
+        if (cameras == null) return;
+        AudioListenerManager.Instance.StripCCTVAudioListeners(cameras);
+    }
+
+    private void SyncListenerToCurrentCamera()
+    {
+        if (CurrentCamera != null && AudioListenerManager.Instance != null)
+        {
+            AudioListenerManager.Instance.SyncSaboteurListener(CurrentCamera.transform);
+        }
     }
 
     private void OnEnable()
     {
+        transform.localRotation = Quaternion.identity;
         StartCoroutine(Initialize());
+        SyncListenerToCurrentCamera();
     }
 
     private void OnDisable()
     {
         DisableControls();
+    }
+
+    private void LateUpdate()
+    {
+        if (CurrentCamera != null && AudioListenerManager.Instance != null)
+        {
+            AudioListenerManager.Instance.SyncSaboteurListener(CurrentCamera.transform);
+        }
     }
 
     private IEnumerator Initialize()
@@ -163,6 +196,8 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         }
 
         currentCameraIndex = index;
+        SyncListenerToCurrentCamera();
+        GameAudio.PlayCCTVSwitch();
     }
 
     private void DisableAllCameras()

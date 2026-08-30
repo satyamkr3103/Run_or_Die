@@ -18,14 +18,10 @@ public class TerrainRegionTrigger : MonoBehaviour
     [Tooltip("The type of terrain region this trigger volume represents.")]
     [SerializeField] private RegionType regionType = RegionType.Ground;
 
-    /// <summary>
-    /// The type of terrain region this trigger volume represents.
-    /// </summary>
     public RegionType Region => regionType;
 
     private void Reset()
     {
-        // Ensure the collider is set to trigger when this component is first added
         Collider col = GetComponent<Collider>();
         if (col != null)
         {

@@ -222,7 +222,6 @@ public class SaboteurTargeting : NetworkBehaviour
             {
                 RaycastHit hit = hits[i];
 
-                // Validate using SaboteurTargetSurface marker component
                 if (hit.collider.GetComponentInParent<SaboteurTargetSurface>() == null)
                     continue;
 

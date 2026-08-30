@@ -193,7 +193,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExplosionAbility
   ShowTopMostFoldoutHeaderGroup: 1
-  explosionPrefab: {fileID: 1084226910529300259, guid: ca1280a9dd3cce748bce9e21a03bae8b, type: 3}
+  explosionPrefab: {fileID: 5576369983264231418, guid: 11fd8ec3b58fbfe4096d2d1301b3aadf, type: 3}
   explosionRadius: 5
   runnerDamage: 50
   warningDuration: 2
@@ -214,9 +214,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SaboteurTargeting
   ShowTopMostFoldoutHeaderGroup: 1
   targetPrefab: {fileID: 4444500319501701831, guid: 5dbc3320a2a40f043aecd1eb1186e000, type: 3}
-  targetLayers:
-    serializedVersion: 2
-    m_Bits: 8
   cursorColor: {r: 1, g: 0.25, b: 0.2, a: 0.9}
   cursorSize: 24
   groundMarkerRadius: 1.2
@@ -265,9 +262,10 @@ MonoBehaviour:
   blastRadius: 4
   pushForce: 15
   upwardForce: 2
+  knockbackDuration: 0.5
   warningDuration: 1
   warningPrefab: {fileID: 1501205797230912041, guid: d6c9aabb7204fc24ea79fb6adea16671, type: 3}
-  blastPrefab: {fileID: 0}
+  blastPrefab: {fileID: 5576369983264231418, guid: 11fd8ec3b58fbfe4096d2d1301b3aadf, type: 3}
   energyCost: 20
   energy: {fileID: 73508643803364545}
 --- !u!114 &230521161190860856
@@ -284,8 +282,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TriggerBombAbility
   ShowTopMostFoldoutHeaderGroup: 1
   energyCost: 20
-  bridgeLayers:
-    serializedVersion: 2
-    m_Bits: 128
   searchRadius: 4
+  blastRadius: 5
+  runnerDamage: 45
+  explosionPrefab: {fileID: 0}
+  saboteurMarkerPrefab: {fileID: 0}
   energy: {fileID: 73508643803364545}

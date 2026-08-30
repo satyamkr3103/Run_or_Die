@@ -147,7 +147,6 @@ public class TriggerBombTrap : MonoBehaviour
         if (!isArmed || hasDetonated)
             return;
 
-        // Check if server or offline
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && !NetworkManager.Singleton.IsServer)
             return;
 
@@ -168,14 +167,13 @@ public class TriggerBombTrap : MonoBehaviour
         isArmed = false;
 
         Vector3 blastPos = transform.position;
+        GameAudio.PlayTriggerBomb(blastPos);
 
-        // Destroy bound object
         if (boundDestroyable != null)
         {
             boundDestroyable.DestroyObject();
         }
 
-        // Damage runner & destroy other nearby destroyables
         Collider[] hits = Physics.OverlapSphere(blastPos, blastRadius);
         foreach (Collider hit in hits)
         {
@@ -192,14 +190,12 @@ public class TriggerBombTrap : MonoBehaviour
             }
         }
 
-        // Spawn explosion VFX
         if (explosionPrefab != null)
         {
             GameObject explosion = Instantiate(explosionPrefab, blastPos, Quaternion.identity);
             Destroy(explosion, 3f);
         }
 
-        // Remove active marker
         if (activeMarker != null)
         {
             Destroy(activeMarker);

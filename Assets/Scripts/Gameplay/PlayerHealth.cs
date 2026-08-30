@@ -44,8 +44,14 @@ public class PlayerHealth : NetworkBehaviour
         float oldHealth,
         float newHealth)
     {
+        if (newHealth < oldHealth && newHealth > 0f)
+        {
+            GameAudio.PlayDamage(transform.position);
+        }
+
         if (newHealth <= 0f && !isDead)
         {
+            GameAudio.PlayDeath(transform.position);
             Die();
         }
     }

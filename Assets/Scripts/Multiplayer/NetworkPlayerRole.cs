@@ -33,10 +33,15 @@ public class NetworkPlayerRole : NetworkBehaviour
 
     private void AssignRole()
     {
-        Role.Value =
-            OwnerClientId == NetworkManager.ServerClientId
-                ? PlayerRole.Runner
-                : PlayerRole.Saboteur;
+        bool hostIsSaboteur = NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient;
+        if (OwnerClientId == NetworkManager.ServerClientId)
+        {
+            Role.Value = hostIsSaboteur ? PlayerRole.Saboteur : PlayerRole.Runner;
+        }
+        else
+        {
+            Role.Value = hostIsSaboteur ? PlayerRole.Runner : PlayerRole.Saboteur;
+        }
     }
 
     private void OnRoleChanged(

@@ -35,14 +35,11 @@ public class EmissionMapAnimator : MonoBehaviour
         if (renderer == null)
             return;
 
-        // Use material instance so we don't modify the
-        // shared asset
         material = renderer.material;
 
         if (emissionFrames.Length == 0)
             return;
 
-        // Make sure emission is enabled on the material
         material.EnableKeyword("_EMISSION");
 
         ApplyFrame(0);
@@ -103,9 +100,6 @@ public class EmissionMapAnimator : MonoBehaviour
         material.SetColor(EmissionColor, finalColor);
     }
 
-    /// <summary>
-    /// Call this to restart the animation from the beginning.
-    /// </summary>
     public void Restart()
     {
         currentFrame = 0;
@@ -115,9 +109,6 @@ public class EmissionMapAnimator : MonoBehaviour
         ApplyFrame(0);
     }
 
-    /// <summary>
-    /// Call this to stop the animation.
-    /// </summary>
     public void Stop()
     {
         isPlaying = false;

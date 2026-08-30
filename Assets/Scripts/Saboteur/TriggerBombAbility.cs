@@ -59,7 +59,6 @@ public class TriggerBombAbility : NetworkBehaviour
 
         if (targetObj != null)
         {
-            // If already armed, detonate immediately (remote manual trigger)
             TriggerBombTrap existingTrap = targetObj.GetComponent<TriggerBombTrap>();
             if (existingTrap != null && existingTrap.IsArmed)
             {
@@ -68,7 +67,6 @@ public class TriggerBombAbility : NetworkBehaviour
                 return;
             }
 
-            // Arm the target DestroyableObject
             TriggerBombTrap trap = targetObj.gameObject.AddComponent<TriggerBombTrap>();
             trap.Initialize(targetObj, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
 
@@ -76,7 +74,6 @@ public class TriggerBombAbility : NetworkBehaviour
         }
         else
         {
-            // Standalone trigger bomb landmine at targetPosition
             GameObject trapObj = new GameObject("TriggerBomb_Mine");
             trapObj.transform.position = targetPosition;
 
@@ -90,7 +87,7 @@ public class TriggerBombAbility : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void SyncArmObjectRpc(Vector3 objectPos)
     {
-        if (IsServer) return; // Server already armed it
+        if (IsServer) return;
 
         DestroyableObject targetObj = FindDestroyableNear(objectPos, 1.5f);
         if (targetObj != null)
@@ -103,7 +100,7 @@ public class TriggerBombAbility : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void SyncArmPositionRpc(Vector3 position)
     {
-        if (IsServer) return; // Server already armed it
+        if (IsServer) return;
 
         GameObject trapObj = new GameObject("TriggerBomb_Mine");
         trapObj.transform.position = position;

@@ -166,4 +166,24 @@ public class GameManager : NetworkBehaviour
             }
         }
     }
+
+    public void ResetWaterHazard()
+    {
+        WaterSprinkle[] sprinkles = FindObjectsByType<WaterSprinkle>(FindObjectsSortMode.None);
+        foreach (WaterSprinkle sprinkle in sprinkles)
+        {
+            if (sprinkle != null)
+            {
+                sprinkle.ResetHazard();
+            }
+        }
+    }
+
+    public void ResetWaterRescue()
+    {
+        if (WaterRescueManager.Instance != null)
+        {
+            WaterRescueManager.Instance.ResetRescueState();
+        }
+    }
 }

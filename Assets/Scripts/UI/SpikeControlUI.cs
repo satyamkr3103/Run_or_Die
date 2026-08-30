@@ -43,7 +43,6 @@ public class SpikeControlUI : MonoBehaviour
             FindControlStation();
         }
 
-        // Toggle UI panel with 'T' or 'M'
         Keyboard kb = Keyboard.current;
         if (kb != null && (kb.tKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame))
         {
@@ -142,7 +141,6 @@ public class SpikeControlUI : MonoBehaviour
 
         InitStyles();
 
-        // Responsive position: Top-Left under Saboteur Camera info
         Rect windowRect = new Rect(guiPosition.x, guiPosition.y, guiSize.x, isExpanded ? guiSize.y : 40);
 
         Color originalBg = GUI.backgroundColor;
@@ -151,7 +149,6 @@ public class SpikeControlUI : MonoBehaviour
         GUI.backgroundColor = new Color(0.1f, 0.12f, 0.16f, 0.95f);
         GUILayout.BeginArea(windowRect, cardStyle);
 
-        // Header Title Bar with Expand/Collapse
         GUILayout.BeginHorizontal();
         GUI.color = new Color(1.0f, 0.4f, 0.2f);
         GUILayout.Label("<b>▲ MOUNTAIN SPIKE CONTROL</b>", headerStyle, GUILayout.Height(28));
@@ -177,7 +174,6 @@ public class SpikeControlUI : MonoBehaviour
 
             GUILayout.Space(6);
 
-            // Status Row
             GUILayout.BeginHorizontal();
             GUILayout.Label("<b>Station Status:</b>", labelStyle, GUILayout.Width(100));
             if (!controlStation.IsStationActive)
@@ -200,7 +196,6 @@ public class SpikeControlUI : MonoBehaviour
 
             GUILayout.Space(6);
 
-            // Interval Controls
             GUILayout.BeginVertical(cardStyle);
             GUILayout.BeginHorizontal();
             GUILayout.Label($"<b>Timing Interval:</b> <color=#00FFAA>{controlStation.SpikeInterval:F1}s</color>", labelStyle);
@@ -221,7 +216,6 @@ public class SpikeControlUI : MonoBehaviour
 
             GUILayout.Space(6);
 
-            // Master Sequence Start / Stop Trigger
             if (!controlStation.IsSequenceRunning)
             {
                 GUI.backgroundColor = new Color(0.1f, 0.75f, 0.3f);
@@ -242,7 +236,6 @@ public class SpikeControlUI : MonoBehaviour
 
             GUILayout.Space(8);
 
-            // Spikes List & Manual Triggers
             GUILayout.Label("<b>Underground Spikes:</b>", labelStyle);
             spikeScrollPos = GUILayout.BeginScrollView(spikeScrollPos, GUILayout.Height(180));
 
@@ -256,7 +249,6 @@ public class SpikeControlUI : MonoBehaviour
 
                     GUILayout.BeginHorizontal(cardStyle);
 
-                    // Spike Number & State Badge
                     string stateBadge = spike.CurrentState switch
                     {
                         SpikeState.Underground => "<color=#00EEFF>READY</color>",
@@ -269,7 +261,6 @@ public class SpikeControlUI : MonoBehaviour
 
                     GUILayout.Label($"<b>#{spike.SpikeNumber}</b> {stateBadge}", labelStyle, GUILayout.Width(130));
 
-                    // Manual Trigger Button
                     bool canTrigger = controlStation.IsStationActive && spike.CurrentState == SpikeState.Underground;
                     GUI.enabled = canTrigger;
                     if (GUILayout.Button("TRIGGER", buttonStyle, GUILayout.Width(80), GUILayout.Height(22)))

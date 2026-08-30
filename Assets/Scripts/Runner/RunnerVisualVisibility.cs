@@ -130,14 +130,22 @@ public class RunnerVisualVisibility : NetworkBehaviour
         }
         else
         {
-            SetRenderer(runnerLocalRenderer, false);
             if (additionalLocalRenderers != null)
             {
                 foreach (var rend in additionalLocalRenderers)
                     SetRenderer(rend, false);
             }
 
-            SetRenderer(saboteurViewRenderer, true);
+            if (saboteurViewRenderer != null)
+            {
+                SetRenderer(runnerLocalRenderer, false);
+                SetRenderer(saboteurViewRenderer, true);
+            }
+            else
+            {
+                SetRenderer(runnerLocalRenderer, true);
+            }
+
             if (additionalSaboteurRenderers != null)
             {
                 foreach (var rend in additionalSaboteurRenderers)

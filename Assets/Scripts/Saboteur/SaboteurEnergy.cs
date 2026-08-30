@@ -63,7 +63,6 @@ public class SaboteurEnergy : NetworkBehaviour
         }
         else
         {
-            // Offline / Singleplayer fallback
             if (localCurrentEnergy < maxEnergy)
             {
                 localCurrentEnergy = Mathf.Min(

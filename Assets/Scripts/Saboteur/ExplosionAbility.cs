@@ -9,6 +9,11 @@ public class ExplosionAbility : NetworkBehaviour
     [SerializeField] private float explosionRadius = 5f;
     [SerializeField] private float runnerDamage = 50f;
 
+    [Header("Knockback")]
+    [SerializeField] private float knockbackForce = 12f;
+    [SerializeField] private float upwardForce = 4f;
+    [SerializeField] private float knockbackDuration = 0.5f;
+
     [Header("Warning")]
     [SerializeField] private float warningDuration = 2f;
     [SerializeField] private GameObject warningPrefab;
@@ -119,14 +124,6 @@ public class ExplosionAbility : NetworkBehaviour
 
         foreach (Collider objectHit in objectsHit)
         {
-            PlayerHealth playerHealth =
-                objectHit.GetComponentInParent<PlayerHealth>();
-
-            if (playerHealth != null)
-            {
-                playerHealth.TakeDamage(runnerDamage);
-            }
-
             DestroyableObject destroyable =
                 objectHit.GetComponentInParent<DestroyableObject>();
 
@@ -134,12 +131,103 @@ public class ExplosionAbility : NetworkBehaviour
             {
                 destroyable.DestroyObject();
             }
+
+            PlayerHealth playerHealth =
+                objectHit.GetComponentInParent<PlayerHealth>();
+
+            if (playerHealth == null)
+                continue;
+
+            RunnerShield shield =
+                objectHit.GetComponentInParent<RunnerShield>();
+
+            if (shield != null && shield.IsShieldActive())
+                continue;
+
+            playerHealth.TakeDamage(runnerDamage);
+
+            NetworkObject netObj =
+                objectHit.GetComponentInParent<NetworkObject>();
+
+            if (netObj == null)
+                continue;
+
+            Rigidbody targetRb =
+                objectHit.GetComponentInParent<Rigidbody>();
+
+            if (targetRb == null)
+                continue;
+
+            Vector3 direction =
+                targetRb.position - position;
+
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.01f)
+                direction = Vector3.forward;
+            else
+                direction.Normalize();
+
+            Vector3 force =
+                direction * knockbackForce +
+                Vector3.up * upwardForce;
+
+            ApplyExplosionKnockbackRpc(
+                netObj.NetworkObjectId,
+                force,
+                knockbackDuration
+            );
+        }
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void ApplyExplosionKnockbackRpc(
+        ulong targetNetworkId,
+        Vector3 force,
+        float duration)
+    {
+        if (!NetworkManager.Singleton.SpawnManager
+            .SpawnedObjects.TryGetValue(
+                targetNetworkId,
+                out NetworkObject netObj))
+        {
+            return;
+        }
+
+        Rigidbody targetRb =
+            netObj.GetComponent<Rigidbody>();
+
+        if (targetRb != null)
+        {
+            targetRb.AddForce(
+                force,
+                ForceMode.Impulse
+            );
+        }
+
+        RunnerMovement runnerMovement =
+            netObj.GetComponent<RunnerMovement>();
+
+        if (runnerMovement != null)
+        {
+            runnerMovement.ApplyKnockback(duration);
+        }
+
+        RunnerAnimationController animController =
+            netObj.GetComponent<RunnerAnimationController>();
+
+        if (animController != null)
+        {
+            animController.PlayHitReaction();
         }
     }
 
     [Rpc(SendTo.Everyone)]
     private void ShowExplosionRpc(Vector3 position)
     {
+        CameraShake.ShakeExplosion(position);
+        GameAudio.PlayExplosion(position);
+
         if (explosionPrefab == null)
             return;
 

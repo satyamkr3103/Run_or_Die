@@ -38,17 +38,14 @@ public class MountainSpike : MonoBehaviour
     [Header("Saboteur Marker")]
     [SerializeField] private float markerHeightOffset = 1.8f;
 
-    // Positions
     private Vector3 surfacePosition;
     private Vector3 undergroundPosition;
     private Vector3 emergedPosition;
 
-    // State
     private SpikeState currentState = SpikeState.Underground;
     private Coroutine activeSpikeRoutine;
     private bool hasDealtDamageInCycle;
 
-    // Saboteur Marker visual (local only)
     private GameObject saboteurMarkerObj;
     private TextMeshPro markerText;
     private MeshRenderer markerRenderer;
@@ -95,7 +92,6 @@ public class MountainSpike : MonoBehaviour
     {
         if (spikeVisual == null)
         {
-            // If no custom visual is assigned, find child or create procedural spike
             if (transform.childCount > 0)
             {
                 spikeVisual = transform.GetChild(0);
@@ -148,8 +144,7 @@ public class MountainSpike : MonoBehaviour
             }
         }
 
-        // Configure strict 3D positional audio
-        audioSource.spatialBlend = 1.0f; // 100% 3D spatial
+        audioSource.spatialBlend = 1.0f;
         audioSource.minDistance = 2.0f;
         audioSource.maxDistance = 35.0f;
         audioSource.rolloffMode = AudioRolloffMode.Linear;
@@ -157,7 +152,6 @@ public class MountainSpike : MonoBehaviour
         audioSource.playOnAwake = false;
         audioSource.loop = false;
 
-        // Fallback procedural warning rumble if no clip assigned
         if (warningClip == null)
         {
             warningClip = CreateProceduralRumbleClip();
@@ -176,13 +170,11 @@ public class MountainSpike : MonoBehaviour
             float t = (float)i / sampleRate;
             float progress = t / duration;
 
-            // Low frequency rumble building up (40Hz to 90Hz) with sub-bass noise and stone cracking impulses
             float freq = Mathf.Lerp(40f, 95f, progress);
             float baseWave = Mathf.Sin(2f * Mathf.PI * freq * t) * 0.6f;
             float subWave = Mathf.Sin(2f * Mathf.PI * (freq * 0.5f) * t) * 0.4f;
             float noise = (Random.value * 2f - 1f) * (0.2f + 0.3f * progress);
 
-            // Occasional crack impulses
             float crack = 0f;
             if (Random.value < 0.005f * (1f + progress * 2f))
             {
@@ -204,7 +196,6 @@ public class MountainSpike : MonoBehaviour
         saboteurMarkerObj.transform.SetParent(transform, false);
         saboteurMarkerObj.transform.position = surfacePosition + Vector3.up * markerHeightOffset;
 
-        // Visual indicator ring
         GameObject ringObj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ringObj.name = "MarkerSphere";
         ringObj.transform.SetParent(saboteurMarkerObj.transform, false);
@@ -226,7 +217,6 @@ public class MountainSpike : MonoBehaviour
             markerRenderer.material = mat;
         }
 
-        // Text label
         GameObject textObj = new GameObject("MarkerText");
         textObj.transform.SetParent(saboteurMarkerObj.transform, false);
         textObj.transform.localPosition = new Vector3(0, 0.45f, 0);
@@ -240,7 +230,6 @@ public class MountainSpike : MonoBehaviour
 
         UpdateMarkerText();
 
-        // Default hidden until local role check confirms Saboteur
         saboteurMarkerObj.SetActive(false);
     }
 
@@ -334,9 +323,6 @@ public class MountainSpike : MonoBehaviour
         UpdateMarkerText();
     }
 
-    /// <summary>
-    /// Executes the full spike activation sequence on this client (called via Server/RPC).
-    /// </summary>
     public void ExecuteSpikeSequence(bool isServer)
     {
         if (activeSpikeRoutine != null)
@@ -351,9 +337,9 @@ public class MountainSpike : MonoBehaviour
     {
         hasDealtDamageInCycle = false;
 
-        // 1. WARNING PHASE — 3D Audio only, no visual warning for Runner
         currentState = SpikeState.Warning;
         UpdateMarkerText();
+        GameAudio.PlaySpikeWarning(transform.position);
 
         if (audioSource != null && warningClip != null)
         {
@@ -368,16 +354,17 @@ public class MountainSpike : MonoBehaviour
             yield return null;
         }
 
-        // 2. EMERGING PHASE — Rapid smooth thrust upward
         currentState = SpikeState.Emerging;
         UpdateMarkerText();
+        CameraShake.ShakeSpikes(surfacePosition);
+        GameAudio.PlaySpikeEmergence(surfacePosition);
 
         float emergeTimer = 0f;
         while (emergeTimer < emergenceDuration)
         {
             emergeTimer += Time.deltaTime;
             float t = Mathf.Clamp01(emergeTimer / emergenceDuration);
-            // Ease out cubic for fast punchy thrust
+
             float easedT = 1f - Mathf.Pow(1f - t, 3f);
 
             if (spikeVisual != null)
@@ -398,7 +385,6 @@ public class MountainSpike : MonoBehaviour
             spikeVisual.position = emergedPosition;
         }
 
-        // 3. ACTIVE PHASE — Full extension, damages runner in radius
         currentState = SpikeState.Active;
         UpdateMarkerText();
 
@@ -415,7 +401,6 @@ public class MountainSpike : MonoBehaviour
             yield return null;
         }
 
-        // 4. RETRACTING PHASE — Smooth downward slide
         currentState = SpikeState.Retracting;
         UpdateMarkerText();
 
@@ -424,7 +409,7 @@ public class MountainSpike : MonoBehaviour
         {
             retractTimer += Time.deltaTime;
             float t = Mathf.Clamp01(retractTimer / retractionDuration);
-            // Smooth step
+
             float smoothT = t * t * (3f - 2f * t);
 
             if (spikeVisual != null)
@@ -435,7 +420,6 @@ public class MountainSpike : MonoBehaviour
             yield return null;
         }
 
-        // 5. BACK UNDERGROUND
         SetSpikeToUnderground();
         activeSpikeRoutine = null;
     }
@@ -462,9 +446,6 @@ public class MountainSpike : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Resets the spike to underground resting state.
-    /// </summary>
     public void ResetSpike()
     {
         if (activeSpikeRoutine != null)

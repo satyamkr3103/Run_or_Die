@@ -81,6 +81,17 @@ public class RunnerShield : NetworkBehaviour
             return;
         }
 
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive)
+        {
+            return;
+        }
+
+        RunnerMovement movement = GetComponent<RunnerMovement>();
+        if (movement != null && !movement.CanControl())
+        {
+            return;
+        }
+
         if (cooldownTimer > 0f ||
             shieldActive.Value)
         {
@@ -116,6 +127,11 @@ public class RunnerShield : NetworkBehaviour
         bool newValue)
     {
         UpdateShieldVisual(newValue);
+
+        if (newValue)
+        {
+            GameAudio.PlayShieldActivate(transform.position);
+        }
 
         if (!newValue && IsOwner)
         {

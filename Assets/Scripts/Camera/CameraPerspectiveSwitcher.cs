@@ -91,6 +91,9 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
 
     private void OnToggleCameraInput(InputAction.CallbackContext context)
     {
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive)
+            return;
+
         ToggleCamera();
     }
 
@@ -120,18 +123,15 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
 
     private void UpdateTransition()
     {
-        // Keep mouse look active and responsive during transition
         Vector2 lookInput = inputActions.Player.Look.ReadValue<Vector2>();
         if (thirdPersonCamera != null) thirdPersonCamera.UpdateLook(lookInput);
         if (firstPersonCamera != null) firstPersonCamera.UpdateLook(lookInput);
 
-        // Keep yaw and pitch synchronized between both components
         if (thirdPersonCamera != null && firstPersonCamera != null)
         {
             firstPersonCamera.SetLookRotation(thirdPersonCamera.GetYaw(), thirdPersonCamera.GetPitch());
         }
 
-        // Advance transition time based on current transition direction
         float currentDuration = (transitionState == TransitionState.TransitioningToThirdPerson)
             ? zoomOutDuration
             : zoomInDuration;
@@ -139,7 +139,6 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
         float step = (1f / Mathf.Max(currentDuration, 0.01f)) * Time.deltaTime;
         transitionProgress += step;
 
-        // Hide mesh near the end of zoom into FPP to avoid head clipping
         if (transitionState == TransitionState.TransitioningToFirstPerson)
         {
             if (transitionProgress >= 0.7f)
@@ -149,7 +148,6 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
         }
         else if (transitionState == TransitionState.TransitioningToThirdPerson)
         {
-            // Show mesh immediately when zooming out to TPP
             NotifyMeshVisibility(true);
         }
 
@@ -242,20 +240,18 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
             return;
         }
 
-        // Smooth transition requested
         if (newMode == currentMode && transitionState == TransitionState.None)
         {
-            return; // Already in desired mode
+            return;
         }
 
         if (transitionState != TransitionState.None)
         {
             if (targetMode == newMode)
             {
-                return; // Already transitioning toward target
+                return;
             }
 
-            // Reverse current transition smoothly
             transitionProgress = Mathf.Clamp01(1f - transitionProgress);
             targetMode = newMode;
             transitionState = (newMode == CameraMode.FirstPerson)
@@ -264,7 +260,6 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
             return;
         }
 
-        // Start fresh transition
         targetMode = newMode;
         transitionProgress = 0f;
         transitionState = (newMode == CameraMode.FirstPerson)
@@ -273,7 +268,6 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
 
         SyncCameraRotation(currentMode, targetMode);
 
-        // Disable individual camera scripts during transition so switcher manages transform
         if (thirdPersonCamera != null) thirdPersonCamera.enabled = false;
         if (firstPersonCamera != null) firstPersonCamera.enabled = false;
 

@@ -12,6 +12,8 @@ public class RunnerMovement : NetworkBehaviour
     [Header("Jump")]
     [SerializeField] private float jumpForce = 7f;
     [SerializeField] private float groundCheckDistance = 1.1f;
+    [SerializeField] private float maxGroundAngle = 55f;
+    [SerializeField] private float jumpCooldown = 0.15f;
 
     [Header("Knockback")]
     [SerializeField] private float defaultKnockbackDuration = 0.5f;
@@ -29,7 +31,10 @@ public class RunnerMovement : NetworkBehaviour
 
     private bool inputEnabled;
     private bool grappleOverride;
+    private bool waterHitLocked;
+    private bool rescueLocked;
     private float knockbackTimer;
+    private float jumpCooldownTimer;
 
     private void Awake()
     {
@@ -41,6 +46,53 @@ public class RunnerMovement : NetworkBehaviour
     public void SetGrappleOverride(bool active)
     {
         grappleOverride = active;
+    }
+
+    public void SetWaterHitLock(bool locked)
+    {
+        waterHitLocked = locked;
+    }
+
+    public void SetRescueLock(bool locked)
+    {
+        rescueLocked = locked;
+        if (locked)
+        {
+            moveInput = Vector2.zero;
+            IsSprinting = false;
+
+            DisableInput();
+
+            LuffyGrapple grapple = GetComponent<LuffyGrapple>();
+            if (grapple != null)
+            {
+                grapple.SetRescueLock(true);
+            }
+
+            if (rb != null && !rb.isKinematic)
+            {
+                rb.useGravity = false;
+                rb.linearVelocity = new Vector3(0f, -2.5f, 0f);
+            }
+        }
+        else
+        {
+            if (rb != null && !rb.isKinematic)
+            {
+                rb.useGravity = true;
+            }
+
+            if (IsOwner && playerRole != null && playerRole.IsRunner())
+            {
+                EnableInput();
+            }
+
+            LuffyGrapple grapple = GetComponent<LuffyGrapple>();
+            if (grapple != null)
+            {
+                grapple.SetRescueLock(false);
+            }
+        }
     }
 
     public bool IsInKnockback => knockbackTimer > 0f;
@@ -197,6 +249,11 @@ public class RunnerMovement : NetworkBehaviour
         if (rb == null)
             return;
 
+        if (jumpCooldownTimer > 0f)
+        {
+            jumpCooldownTimer -= Time.fixedDeltaTime;
+        }
+
         if (knockbackTimer > 0f)
         {
             knockbackTimer -= Time.fixedDeltaTime;
@@ -215,14 +272,47 @@ public class RunnerMovement : NetworkBehaviour
         }
 
         if (!IsOwner || !CanControl())
+        {
+            if (rescueLocked && rb != null && !rb.isKinematic)
+            {
+                rb.linearVelocity = new Vector3(0f, -2.5f, 0f);
+            }
             return;
+        }
 
         Move();
+        UpdateFootsteps();
     }
 
-    private bool CanControl()
+    private float footstepTimer;
+
+    private void UpdateFootsteps()
+    {
+        if (!IsOwner || !IsGrounded() || !IsMoving)
+        {
+            footstepTimer = 0f;
+            return;
+        }
+
+        float stepInterval = IsSprinting ? 0.32f : 0.48f;
+        footstepTimer += Time.fixedDeltaTime;
+
+        if (footstepTimer >= stepInterval)
+        {
+            footstepTimer = 0f;
+            GameAudio.PlayFootstep(transform.position, IsSprinting);
+        }
+    }
+
+    public bool CanControl()
     {
         if (!inputEnabled)
+            return false;
+
+        if (rescueLocked)
+            return false;
+
+        if (waterHitLocked)
             return false;
 
         if (grappleOverride)
@@ -312,35 +402,53 @@ public class RunnerMovement : NetworkBehaviour
         if (!IsGrounded())
             return;
 
+        if (jumpCooldownTimer > 0f || rb.linearVelocity.y > 0f)
+            return;
+
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = 0f;
+        rb.linearVelocity = velocity;
+
         rb.AddForce(
             Vector3.up * jumpForce,
             ForceMode.Impulse
         );
 
+        jumpCooldownTimer = jumpCooldown;
+
+        GameAudio.PlayJump(transform.position);
         OnJumped?.Invoke();
     }
 
     public bool IsGrounded()
     {
+        if (rescueLocked)
+            return false;
+
         if (rb == null)
             return false;
 
+        Vector3 rayStart = transform.position + Vector3.up * 0.25f;
+        float rayDist = groundCheckDistance + 0.25f;
+
         if (!Physics.Raycast(
-            transform.position,
+            rayStart,
             Vector3.down,
             out RaycastHit hit,
-            groundCheckDistance,
+            rayDist,
             Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore))
         {
             return false;
         }
 
-        // Validate using GroundSurface marker component
+        float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
+        if (groundAngle > maxGroundAngle)
+            return false;
+
         if (hit.collider.GetComponentInParent<GroundSurface>() != null)
             return true;
 
-        // Fallback: any sufficiently flat surface is walkable ground
         return hit.normal.y > 0.5f;
     }
 }

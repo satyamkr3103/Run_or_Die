@@ -54,7 +54,6 @@ public class SaboteurHUD : MonoBehaviour
             return;
         }
 
-        // Fallback: In singleplayer or before role replication completes, find any active SaboteurEnergy
         if (localEnergy == null)
         {
             SaboteurEnergy[] energies = FindObjectsByType<SaboteurEnergy>(FindObjectsSortMode.None);

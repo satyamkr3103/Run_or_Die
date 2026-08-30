@@ -17,11 +17,9 @@ public class DieOnLayerTouch : MonoBehaviour
 
     private void CheckAndKill(GameObject hitObject)
     {
-        // Check if the touched object matches the death layer
         if ((deathLayerMask.value & (1 << hitObject.layer)) == 0)
             return;
 
-        // Find PlayerHealth on either object
         PlayerHealth health = hitObject.GetComponentInParent<PlayerHealth>() ?? GetComponentInParent<PlayerHealth>();
         if (health != null)
         {

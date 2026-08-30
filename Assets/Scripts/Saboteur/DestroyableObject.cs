@@ -62,6 +62,10 @@ public class DestroyableObject : NetworkBehaviour
         bool previousValue,
         bool newValue)
     {
+        if (newValue)
+        {
+            GameAudio.PlayDestruction(transform.position);
+        }
         ApplyState(newValue);
     }
 

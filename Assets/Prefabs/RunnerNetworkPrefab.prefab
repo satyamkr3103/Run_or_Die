@@ -150,6 +150,8 @@ MonoBehaviour:
   rotationSpeed: 10
   jumpForce: 7
   groundCheckDistance: 1.1
+  maxGroundAngle: 55
+  jumpCooldown: 0.06
   defaultKnockbackDuration: 0.5
 --- !u!114 &6009488691058188363
 MonoBehaviour:
@@ -341,10 +343,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RunnerAnimationController
   ShowTopMostFoldoutHeaderGroup: 1
-  animator: {fileID: 0}
+  animator: {fileID: 4793576000798923234}
   speedDampTime: 0.1
   fallVelocityThreshold: -2
   minAirTimeForLanding: 0.2
+  customDrowningClip: {fileID: 0}
+  customFallingClip: {fileID: 0}
 --- !u!114 &7557278144671403721
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -374,6 +378,7 @@ MonoBehaviour:
   grappleRig: {fileID: 3898709995651672378}
   handTarget: {fileID: 3056065105096596221}
   elbowHint: {fileID: 6484891563922531172}
+  rightShoulderBone: {fileID: 0}
   handRestLocalPosition: {x: 0, y: 0, z: 0}
   stretchCurve:
     serializedVersion: 2
@@ -443,6 +448,8 @@ MonoBehaviour:
   upperArmBone: {fileID: 5777892232549356668}
   forearmBone: {fileID: 5750843435390680195}
   shoulderPoint: {fileID: 317784846275823560}
+  rightShoulderPoint: {fileID: 0}
+  rightShoulderOffset: {x: 0, y: 0, z: 0}
   maxBoneStretchScale: 3.5
   boneStretchStartDistance: 1.5
   boneStretchMaxDistance: 15

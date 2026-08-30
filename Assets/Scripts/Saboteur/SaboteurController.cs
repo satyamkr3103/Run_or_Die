@@ -28,21 +28,38 @@ public class SaboteurController : NetworkBehaviour
     {
         base.OnNetworkSpawn();
 
-        if (!IsOwner ||
-            playerRole == null ||
-            !playerRole.IsSaboteur())
-        {
+        if (!IsOwner || playerRole == null)
             return;
-        }
 
-        EnableControls();
+        playerRole.Role.OnValueChanged += OnRoleChanged;
+
+        if (playerRole.IsSaboteur())
+        {
+            EnableControls();
+        }
     }
 
     public override void OnNetworkDespawn()
     {
-        DisableControls();
+        if (playerRole != null)
+        {
+            playerRole.Role.OnValueChanged -= OnRoleChanged;
+        }
 
+        DisableControls();
         base.OnNetworkDespawn();
+    }
+
+    private void OnRoleChanged(PlayerRole oldRole, PlayerRole newRole)
+    {
+        if (newRole == PlayerRole.Saboteur && IsOwner)
+        {
+            EnableControls();
+        }
+        else
+        {
+            DisableControls();
+        }
     }
 
     private void EnableControls()
@@ -98,7 +115,12 @@ public class SaboteurController : NetworkBehaviour
             return false;
         }
 
-        return abilityManager.CanUseAbility();
+        bool canUse = abilityManager.CanUseAbility();
+        if (!canUse)
+        {
+            GameAudio.PlayEnergyWarning();
+        }
+        return canUse;
     }
 
     private void OnExplosion(
@@ -113,6 +135,7 @@ public class SaboteurController : NetworkBehaviour
         Vector3 targetPosition =
             targeting.GetTargetPosition();
 
+        GameAudio.PlayAbilityActivate(targetPosition);
         explosionAbility.Activate(targetPosition);
 
         abilityManager.StartCooldown();
@@ -127,6 +150,7 @@ public class SaboteurController : NetworkBehaviour
         Vector3 spawnPosition =
             targeting.GetTargetPosition();
 
+        GameAudio.PlayAbilityActivate(spawnPosition);
         RequestBoulderRpc(spawnPosition);
 
         abilityManager.StartCooldown();
@@ -138,9 +162,18 @@ public class SaboteurController : NetworkBehaviour
         if (!CanUseAbility())
             return;
 
+        if (pushBlastAbility == null)
+        {
+            pushBlastAbility = GetComponent<PushBlastAbility>();
+        }
+
+        if (pushBlastAbility == null)
+            return;
+
         Vector3 targetPosition =
             targeting.GetTargetPosition();
 
+        GameAudio.PlayAbilityActivate(targetPosition);
         RequestPushBlastRpc(targetPosition);
 
         abilityManager.StartCooldown();
@@ -163,6 +196,7 @@ public class SaboteurController : NetworkBehaviour
         Vector3 targetPosition =
             targeting.GetTargetPosition();
 
+        GameAudio.PlayAbilityActivate(targetPosition);
         triggerBombAbility.Activate(targetPosition);
 
         abilityManager.StartCooldown();
@@ -215,6 +249,11 @@ public class SaboteurController : NetworkBehaviour
             !IsSaboteurServer())
         {
             return;
+        }
+
+        if (pushBlastAbility == null)
+        {
+            pushBlastAbility = GetComponent<PushBlastAbility>();
         }
 
         if (pushBlastAbility == null)

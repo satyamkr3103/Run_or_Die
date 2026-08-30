@@ -58,15 +58,12 @@ public class MountainHazardArea : MonoBehaviour
 
             Vector3 pos = spike.transform.position;
 
-            // Draw Spike Position Pin
             Gizmos.color = spikeGizmoColor;
             Gizmos.DrawSphere(pos, 0.4f);
 
-            // Draw Trigger Radius
             Gizmos.color = radiusGizmoColor;
             Gizmos.DrawWireSphere(pos, spike.TriggerRadius);
 
-            // Connect Spikes in Path
             if (i > 0 && spikes[i - 1] != null)
             {
                 Gizmos.color = new Color(0.2f, 0.8f, 1.0f, 0.5f);

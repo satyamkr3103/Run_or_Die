@@ -22,7 +22,6 @@ public class SpikeControlStation : NetworkBehaviour
     [SerializeField] private float minInterval = 1.0f;
     [SerializeField] private float maxInterval = 10.0f;
 
-    // Network Variables
     private NetworkVariable<bool> isStationActive =
         new NetworkVariable<bool>(
             true,
@@ -76,7 +75,6 @@ public class SpikeControlStation : NetworkBehaviour
             }
         }
 
-        // Auto-assign spike numbers 1..N based on list order
         for (int i = 0; i < spikes.Count; i++)
         {
             if (spikes[i] != null)
@@ -99,9 +97,6 @@ public class SpikeControlStation : NetworkBehaviour
         }
     }
 
-    // ==========================================
-    // Saboteur Validation Helper
-    // ==========================================
     private bool ValidateSaboteurCaller(RpcParams rpcParams)
     {
         if (!IsServer)
@@ -121,10 +116,6 @@ public class SpikeControlStation : NetworkBehaviour
         NetworkPlayerRole playerRole = client.PlayerObject.GetComponent<NetworkPlayerRole>();
         return playerRole != null && playerRole.IsSaboteur();
     }
-
-    // ==========================================
-    // Server RPCs (Commands from Saboteur)
-    // ==========================================
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void RequestToggleStationRpc(RpcParams rpcParams = default)
@@ -189,16 +180,11 @@ public class SpikeControlStation : NetworkBehaviour
         if (targetSpike == null)
             return;
 
-        // Anti-spam protection: Can only trigger when currently Underground
         if (targetSpike.CurrentState != SpikeState.Underground)
             return;
 
         TriggerSpikeServer(spikeIndex);
     }
-
-    // ==========================================
-    // Server Authority Execution
-    // ==========================================
 
     private void StartSequenceServer()
     {
@@ -241,7 +227,6 @@ public class SpikeControlStation : NetworkBehaviour
                 continue;
             }
 
-            // Pick next spike index
             int nextIndex = 0;
             if (defaultSequenceMode == SpikeSequenceMode.Sequential)
             {
@@ -259,7 +244,6 @@ public class SpikeControlStation : NetworkBehaviour
                 TriggerSpikeServer(nextIndex);
             }
 
-            // Wait configured interval between spike activations
             yield return new WaitForSeconds(spikeInterval.Value);
         }
     }
@@ -275,10 +259,8 @@ public class SpikeControlStation : NetworkBehaviour
 
         activeSpikeIndex.Value = spikeIndex;
 
-        // Broadcast activation to all clients so they execute 3D audio and emergence
         BroadcastSpikeActivatedRpc(spikeIndex);
 
-        // Server executes spike sequence locally (with damage enabled)
         spike.ExecuteSpikeSequence(true);
     }
 
@@ -286,7 +268,7 @@ public class SpikeControlStation : NetworkBehaviour
     private void BroadcastSpikeActivatedRpc(int spikeIndex)
     {
         if (IsServer)
-            return; // Server already running it directly
+            return;
 
         if (spikeIndex >= 0 && spikeIndex < spikes.Count)
         {
@@ -297,10 +279,6 @@ public class SpikeControlStation : NetworkBehaviour
             }
         }
     }
-
-    // ==========================================
-    // Round Reset / Rematch Hook
-    // ==========================================
 
     public void ResetStation()
     {
