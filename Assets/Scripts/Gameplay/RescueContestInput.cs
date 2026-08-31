@@ -64,6 +64,11 @@ public class RescueContestInput : MonoBehaviour
             audioSource.PlayOneShot(tapSound, 0.6f);
         }
 
+        if (UnderwaterVisualController.Instance != null)
+        {
+            UnderwaterVisualController.Instance.TriggerStruggleBurst(transform.position);
+        }
+
         if (WaterRescueManager.Instance != null)
         {
             WaterRescueManager.Instance.SubmitContestTapServerRpc();

@@ -48,6 +48,7 @@ public class WaterRescueManager : NetworkBehaviour
     [SerializeField] private Camera waterRescueCamera;
     [SerializeField] private Transform fallbackSpawnPoint;
     [SerializeField] private GameObject laboonPrefab;
+    [SerializeField] private UnderwaterVisualController underwaterVisualController;
 
     public enum RescueCameraMode
     {
@@ -178,6 +179,11 @@ public class WaterRescueManager : NetworkBehaviour
             {
                 waterRescueCamera = rescueCam;
                 AudioListenerManager.Instance.ConfigureRescueSceneCamera(rescueCam, isRescueActive.Value);
+            }
+
+            if (underwaterVisualController == null)
+            {
+                underwaterVisualController = FindFirstObjectByType<UnderwaterVisualController>();
             }
 
             if (isRescueActive.Value || currentState.Value != WaterRescueState.None)
@@ -543,6 +549,9 @@ public class WaterRescueManager : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void PlayLaboonRescueRpc(Vector3 fallPosition)
     {
+        if (underwaterVisualController != null) underwaterVisualController.PrepareForLaboon();
+        else UnderwaterVisualController.Instance?.PrepareForLaboon();
+
         LaboonRescueVisual.PlayRescueAnimation(fallPosition, laboonPrefab);
     }
 
@@ -756,6 +765,9 @@ public class WaterRescueManager : NetworkBehaviour
                 AudioListenerManager.Instance.SetRescueMode(true, waterRescueCamera);
                 GameAudio.StartUnderwaterAmbience();
 
+                if (underwaterVisualController == null) underwaterVisualController = UnderwaterVisualController.Instance ?? FindFirstObjectByType<UnderwaterVisualController>();
+                if (underwaterVisualController != null) underwaterVisualController.EnterUnderwater();
+
                 if (cachedRunnerHUD != null) cachedRunnerHUD.SetActive(false);
                 if (cachedSaboteurHUD != null) cachedSaboteurHUD.SetActive(false);
             }
@@ -763,6 +775,9 @@ public class WaterRescueManager : NetworkBehaviour
         else
         {
             StopRescueCameraTracking();
+
+            if (underwaterVisualController == null) underwaterVisualController = UnderwaterVisualController.Instance ?? FindFirstObjectByType<UnderwaterVisualController>();
+            if (underwaterVisualController != null) underwaterVisualController.ExitUnderwater();
 
             AudioListenerManager.Instance.SetRescueMode(false, null);
             GameAudio.StopUnderwaterAmbience();
@@ -1165,6 +1180,9 @@ public class WaterRescueManager : NetworkBehaviour
         Vector3 targetPos = spawnPoint != null
             ? spawnPoint.position
             : currentFallData.fallPosition + Vector3.up * 8f;
+
+        if (underwaterVisualController != null) underwaterVisualController.PlayWaterEntryBurst(targetPos);
+        else UnderwaterVisualController.Instance?.PlayWaterEntryBurst(targetPos);
 
         TeleportRunnerRpc(runnerNetworkObjectId, targetPos, new Vector3(0f, -4.5f, 0f));
     }

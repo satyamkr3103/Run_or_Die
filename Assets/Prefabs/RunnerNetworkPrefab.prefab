@@ -347,8 +347,8 @@ MonoBehaviour:
   speedDampTime: 0.1
   fallVelocityThreshold: -2
   minAirTimeForLanding: 0.2
-  customDrowningClip: {fileID: 0}
-  customFallingClip: {fileID: 0}
+  customDrowningClip: {fileID: -203655887218126122, guid: c05263478cc0e54448060577204deb77, type: 3}
+  customFallingClip: {fileID: -203655887218126122, guid: f433676a1449cf247bbfca33d559aad2, type: 3}
 --- !u!114 &7557278144671403721
 MonoBehaviour:
   m_ObjectHideFlags: 0

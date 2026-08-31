@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace IdyllicFantasyNature
 {
@@ -7,7 +8,7 @@ namespace IdyllicFantasyNature
         void Update()
         {
             // If you press the ESC key in the game, the application will be closed
-            if (Input.GetKey(KeyCode.Escape))
+            if (Keyboard.current != null && Keyboard.current.escapeKey.isPressed)
             {
                 Application.Quit();
             }

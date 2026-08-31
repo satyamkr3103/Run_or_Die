@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace IdyllicFantasyNature
 {
@@ -27,8 +28,9 @@ namespace IdyllicFantasyNature
         void Update()
         {
             // get input of the mouse 
-            float mouseX = Input.GetAxis("Mouse X") * _mouseSensity;
-            float mouseY = Input.GetAxis("Mouse Y") * _mouseSensity;
+            Vector2 mouseDelta = Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+            float mouseX = mouseDelta.x * 0.1f * _mouseSensity;
+            float mouseY = mouseDelta.y * 0.1f * _mouseSensity;
 
             _yRotation += mouseX;
             _xRotation -= mouseY;
