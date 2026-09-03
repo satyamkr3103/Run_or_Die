@@ -31,6 +31,12 @@ public class WaterRescueUI : MonoBehaviour
     [Tooltip("Optional text fallback displaying whale icons like 🐋 🐋 🐋")]
     [SerializeField] private TMP_Text laboonIconsText;
 
+    [Header("UI Intro Animation")]
+    [Tooltip("Animator for the water rescue UI (e.g. TextUI Animator). Plays automatically when entering water rescue.")]
+    [SerializeField] private Animator uiAnimator;
+    [Tooltip("Name of the intro animation state in the Animator Controller.")]
+    [SerializeField] private string introAnimationStateName = "UIAnimator";
+
     private Material runtimeVignetteMat;
     private static readonly int CoverageProperty = Shader.PropertyToID("_Coverage");
     private static readonly int VignetteColorProperty = Shader.PropertyToID("_VignetteColor");
@@ -112,6 +118,7 @@ public class WaterRescueUI : MonoBehaviour
 
             case WaterRescueState.Falling:
                 SetUIVisible(true);
+                PlayIntroAnimation();
                 localPressCount = 0;
                 UpdatePressCountDisplay(0);
                 SetInstruction("FALLING INTO OCEAN...");
@@ -121,7 +128,8 @@ public class WaterRescueUI : MonoBehaviour
 
             case WaterRescueState.Drowning:
                 SetUIVisible(true);
-                SetInstruction("VISION FADING... PREPARE TO CALL LABOON!");
+                SetInstruction("VISION FADING...");
+                SetInstruction("PREPARE TO CALL LABOON!");
                 AnimateVignetteCoverage(drowningTargetCoverage, 1.2f);
                 break;
 
@@ -134,7 +142,7 @@ public class WaterRescueUI : MonoBehaviour
                 }
                 else
                 {
-                    SetInstruction("PRESS [X] RAPIDLY TO SAVE YOURSELF!");
+                    SetInstruction("PRESS [X] RAPIDLY TO RESCUE!");
                 }
                 StartTextPulse();
                 float contestDuration = WaterRescueManager.Instance != null ? WaterRescueManager.Instance.ContestDuration : 5.0f;
@@ -262,6 +270,25 @@ public class WaterRescueUI : MonoBehaviour
         {
             canvasGroup.alpha = visible ? 1f : 0f;
             canvasGroup.blocksRaycasts = visible;
+        }
+    }
+
+    public void PlayIntroAnimation()
+    {
+        if (uiAnimator == null)
+        {
+            uiAnimator = GetComponentInChildren<Animator>(true);
+        }
+
+        if (uiAnimator != null)
+        {
+            uiAnimator.gameObject.SetActive(true);
+            uiAnimator.enabled = true;
+            uiAnimator.Rebind();
+            if (!string.IsNullOrEmpty(introAnimationStateName))
+            {
+                uiAnimator.Play(introAnimationStateName, 0, 0f);
+            }
         }
     }
 

@@ -255,9 +255,7 @@ public class WaterSprinkle : NetworkBehaviour
         var renderer = psObj.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
 
-        renderer.material = new Material(Shader.Find("Particles/Standard Unlit"));
-        renderer.material.SetColor("_Color", new Color(0.5f, 0.8f, 1f, 0.7f));
-
+        renderer.material = CreateWaterParticleMaterial(new Color(0.5f, 0.8f, 1f, 0.7f));
         renderer.material.EnableKeyword("SOFTPARTICLES_ON");
 
         GameObject mistObj = new GameObject("MistTrail");
@@ -323,12 +321,44 @@ public class WaterSprinkle : NetworkBehaviour
 
         var mistRenderer = mistObj.GetComponent<ParticleSystemRenderer>();
         mistRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-        mistRenderer.material = new Material(Shader.Find("Particles/Standard Unlit"));
-        mistRenderer.material.SetColor("_Color", new Color(0.8f, 0.95f, 1f, 0.15f));
+        mistRenderer.material = CreateWaterParticleMaterial(new Color(0.8f, 0.95f, 1f, 0.2f));
 
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
         return ps;
+    }
+
+    private static Material CreateWaterParticleMaterial(Color tint)
+    {
+        Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ??
+                               Shader.Find("Particles/Standard Unlit") ??
+                               Shader.Find("Sprites/Default");
+
+        Material mat = new Material(particleShader);
+        mat.SetColor("_Color", tint);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+
+        Texture2D circleTex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+        Color[] pixels = new Color[32 * 32];
+        Vector2 center = new Vector2(15.5f, 15.5f);
+
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                float dist = Vector2.Distance(new Vector2(x, y), center) / 15.5f;
+                float alpha = Mathf.SmoothStep(1f, 0f, dist);
+                pixels[y * 32 + x] = new Color(1f, 1f, 1f, alpha);
+            }
+        }
+
+        circleTex.SetPixels(pixels);
+        circleTex.Apply();
+
+        mat.mainTexture = circleTex;
+        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", circleTex);
+
+        return mat;
     }
 
     private IEnumerator BurstLoop()

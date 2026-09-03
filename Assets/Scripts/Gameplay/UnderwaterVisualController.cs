@@ -115,8 +115,8 @@ public class UnderwaterVisualController : MonoBehaviour
     [Tooltip("Emission rate multiplier for continuous drowning bubbles.")]
     [SerializeField] private float drowningRateMultiplier = 1.0f;
 
-    [Tooltip("Size scale for bubble particles.")]
-    [SerializeField] private float bubbleSizeScale = 1.0f;
+    // [Tooltip("Size scale for bubble particles.")]
+    // [SerializeField] private float bubbleSizeScale = 1.0f;
 
     [Tooltip("Minimum time between struggle bubble bursts to prevent particle overload on rapid X mashing.")]
     [SerializeField] private float struggleBurstThrottleInterval = 0.09f;

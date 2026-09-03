@@ -142,12 +142,15 @@ public class LaboonRescueVisual : MonoBehaviour
 
         Color darkNavyWhale = new Color(0.06f, 0.12f, 0.22f);
         Color underbellyColor = new Color(0.25f, 0.32f, 0.42f);
-        Material whaleMat = new Material(Shader.Find("Standard"));
+        Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Diffuse");
+        Material whaleMat = new Material(litShader);
         whaleMat.color = darkNavyWhale;
-        whaleMat.SetFloat("_Glossiness", 0.6f);
+        if (whaleMat.HasProperty("_BaseColor")) whaleMat.SetColor("_BaseColor", darkNavyWhale);
+        if (whaleMat.HasProperty("_Glossiness")) whaleMat.SetFloat("_Glossiness", 0.6f);
 
-        Material bellyMat = new Material(Shader.Find("Standard"));
+        Material bellyMat = new Material(litShader);
         bellyMat.color = underbellyColor;
+        if (bellyMat.HasProperty("_BaseColor")) bellyMat.SetColor("_BaseColor", underbellyColor);
 
         GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         head.name = "LaboonHead";
@@ -193,20 +196,21 @@ public class LaboonRescueVisual : MonoBehaviour
         tail.GetComponent<Renderer>().material = whaleMat;
         Destroy(tail.GetComponent<Collider>());
 
-        CreateEye(root.transform, new Vector3(-1.6f, 0.6f, 2.4f), whaleMat);
-        CreateEye(root.transform, new Vector3(1.6f, 0.6f, 2.4f), whaleMat);
+        CreateEye(root.transform, new Vector3(-1.6f, 0.6f, 2.4f), whaleMat, litShader);
+        CreateEye(root.transform, new Vector3(1.6f, 0.6f, 2.4f), whaleMat, litShader);
 
         return root;
     }
 
-    private static void CreateEye(Transform parent, Vector3 localPos, Material mat)
+    private static void CreateEye(Transform parent, Vector3 localPos, Material mat, Shader shader)
     {
         GameObject eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         eye.transform.SetParent(parent, false);
         eye.transform.localPosition = localPos;
         eye.transform.localScale = new Vector3(0.35f, 0.35f, 0.35f);
-        Material eyeMat = new Material(Shader.Find("Standard"));
+        Material eyeMat = new Material(shader ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
         eyeMat.color = Color.white;
+        if (eyeMat.HasProperty("_BaseColor")) eyeMat.SetColor("_BaseColor", Color.white);
         eye.GetComponent<Renderer>().material = eyeMat;
         Destroy(eye.GetComponent<Collider>());
     }

@@ -29,6 +29,21 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         }
     }
 
+    public Camera[] AllCameras => cameras;
+    public int CurrentCameraIndex => currentCameraIndex;
+    public int TotalCameras => cameras != null ? cameras.Length : 0;
+    public event System.Action<int> OnCameraChanged;
+
+    public bool ContainsCamera(Camera cam)
+    {
+        if (cam == null || cameras == null) return false;
+        for (int i = 0; i < cameras.Length; i++)
+        {
+            if (cameras[i] == cam) return true;
+        }
+        return false;
+    }
+
     private void Awake()
     {
         transform.localRotation = Quaternion.identity;
@@ -198,6 +213,7 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         currentCameraIndex = index;
         SyncListenerToCurrentCamera();
         GameAudio.PlayCCTVSwitch();
+        OnCameraChanged?.Invoke(index);
     }
 
     private void DisableAllCameras()
