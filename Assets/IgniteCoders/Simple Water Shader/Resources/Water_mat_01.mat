@@ -55,19 +55,27 @@ Material:
     m_Ints: []
     m_Floats:
     - Boolean_d3c978b0d14a4f66be175a9b89855be0: 0
+    - Vector1_077263e836444b409528bfbc001f2a94: 1.35
+    - Vector1_4529cff001744ec784b138bec8e7720b: 0.39
+    - Vector1_4e40186a50d54da09941af11c3ae81ab: 0.86
+    - Vector1_515cb1979bdd434997bb5b198277fafb: 1
     - Vector1_55003dfa023448c3bffa42f3ca4a99a4: 1
     - Vector1_6269b1025b26473ca8bc61634f34b537: 1
-    - Vector1_687f54e8c371429f86b9eaab0e7dfe3e: 0.291
+    - Vector1_687f54e8c371429f86b9eaab0e7dfe3e: 0.679
+    - Vector1_6b58d0998b55477e93cd7755877f49a5: 1
     - Vector1_6c82dffdd68049bcb019d3a9c64c92a0: 2
-    - Vector1_6f56a0970372485390c6587863c2374e: -4.26
-    - Vector1_7273530c27a34c9f8ee5723b84f96baa: 1.34
+    - Vector1_6d24a126bb094bfca83beb182b0b068b: 0
+    - Vector1_6f56a0970372485390c6587863c2374e: -5.3
+    - Vector1_7273530c27a34c9f8ee5723b84f96baa: 2.46
     - Vector1_dada42ebfac44076897b6de67441ba32: 7
+    - Vector1_f460cb2f9dd349989aa2c14bc9800117: 0.479
     - _QueueControl: 0
     - _QueueOffset: 0
     m_Colors:
-    - Color_36218622185947c6a5ae36366d8e21d8: {r: 0.15218925, g: 0.20937225, b: 0.3396225, a: 0.9607843}
+    - Color_083fb39136cc4a1983ac721ca5131d07: {r: 1, g: 0.96999997, b: 0.92, a: 1}
+    - Color_36218622185947c6a5ae36366d8e21d8: {r: 0.15294118, g: 0.25589368, b: 0.34117648, a: 0.9607843}
     - Color_93e06cd551a5449091bcde90b46765a0: {r: 0, g: 0.50980395, b: 0.42002845, a: 0.19607843}
-    - Vector2_4351ac2be1d74054986ec5378db9d578: {r: 40, g: 40, b: 0, a: 0}
+    - Vector2_4351ac2be1d74054986ec5378db9d578: {r: 30, g: 30, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &8974682406924776251

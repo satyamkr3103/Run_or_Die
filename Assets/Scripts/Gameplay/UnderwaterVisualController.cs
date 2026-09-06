@@ -417,10 +417,10 @@ public class UnderwaterVisualController : MonoBehaviour
     {
         currentState = VisualState.LaboonRescue;
 
-        // Push fog distance further out so Laboon is clearly visible
+        // Push fog distance significantly further out so Laboon is clearly visible in the distant background
         if (enableUnderwaterFog)
         {
-            RenderSettings.fogEndDistance = Mathf.Max(fogEndDistance * 1.5f, 55f);
+            RenderSettings.fogEndDistance = Mathf.Max(fogEndDistance * 3.5f, 150f);
         }
 
         if (runtimeLightRaysMat != null)

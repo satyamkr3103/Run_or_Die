@@ -9,43 +9,41 @@ public class MainMenuController : MonoBehaviour
     [Header("Scenes")]
     [SerializeField] private string gameplaySceneName = "Prototype";
 
-    [Header("Menu Buttons (Auto-detected if left empty)")]
+    [Header("Panels")]
+    [SerializeField] private GameObject mainButtonsPanel;
+    [SerializeField] private GameObject joinModalPanel;
+    [SerializeField] private GameObject settingsPanel;
+
+    [Header("Main Menu Buttons")]
     [SerializeField] private Button runnerButton;
     [SerializeField] private Button saboteurButton;
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button quitButton;
 
-    [Header("Optional Canvas Panels")]
-    [SerializeField] private GameObject mainButtonsPanel;
-    [SerializeField] private GameObject settingsPanel;
-    [SerializeField] private GameObject joinModalPanel;
+    [Header("Join Modal UI")]
     [SerializeField] private TMP_InputField roomCodeInputField;
+    [SerializeField] private Button confirmJoinButton;
+    [SerializeField] private Button pasteRoomCodeButton;
+    [SerializeField] private Button closeJoinModalButton;
     [SerializeField] private TMP_Text joinStatusText;
 
-    [Header("Settings UI Sliders (Optional)")]
+    [Header("Settings UI")]
     [SerializeField] private Slider masterVolumeSlider;
     [SerializeField] private Slider sfxVolumeSlider;
     [SerializeField] private Slider musicVolumeSlider;
     [SerializeField] private Slider environmentVolumeSlider;
+    [SerializeField] private Toggle fullscreenToggle;
+    [SerializeField] private TMP_Dropdown qualityDropdown;
+    [SerializeField] private Button closeSettingsButton;
 
-    private string enteredRoomCode = "";
-    private bool showBuiltInJoinDialog = false;
-    private bool showBuiltInSettingsDialog = false;
     private float masterVol = 1.0f;
     private float sfxVol = 0.9f;
     private float musicVol = 0.75f;
     private float envVol = 0.8f;
 
-    private GUIStyle dialogBoxStyle;
-    private GUIStyle dialogHeaderStyle;
-    private GUIStyle dialogLabelStyle;
-    private GUIStyle dialogInputStyle;
-    private GUIStyle dialogButtonStyle;
-    private bool stylesInit = false;
-
     private void Awake()
     {
-        AutoBindButtons();
+        BindAllListeners();
         LoadSettings();
     }
 
@@ -59,40 +57,27 @@ public class MainMenuController : MonoBehaviour
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(true);
 
         ApplyVolumesToAudioManager();
+        InitSettingsUIValues();
     }
 
-    private void AutoBindButtons()
+    private void Update()
     {
-        Button[] buttons = GetComponentsInChildren<Button>(true);
-
-        foreach (Button btn in buttons)
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            TMP_Text tmp = btn.GetComponentInChildren<TMP_Text>();
-            Text legacyText = btn.GetComponentInChildren<Text>();
-            string label = "";
-
-            if (tmp != null) label = tmp.text.ToLowerInvariant();
-            else if (legacyText != null) label = legacyText.text.ToLowerInvariant();
-            else label = btn.gameObject.name.ToLowerInvariant();
-
-            if (runnerButton == null && label.Contains("runner"))
+            if (joinModalPanel != null && joinModalPanel.activeSelf)
             {
-                runnerButton = btn;
+                CloseJoinModal();
             }
-            else if (saboteurButton == null && label.Contains("saboteur"))
+            else if (settingsPanel != null && settingsPanel.activeSelf)
             {
-                saboteurButton = btn;
-            }
-            else if (settingsButton == null && label.Contains("setting"))
-            {
-                settingsButton = btn;
-            }
-            else if (quitButton == null && label.Contains("quit"))
-            {
-                quitButton = btn;
+                CloseSettings();
             }
         }
+    }
 
+    private void BindAllListeners()
+    {
+        // Main buttons
         if (runnerButton != null)
         {
             runnerButton.onClick.RemoveListener(PlayAsRunner);
@@ -116,6 +101,68 @@ public class MainMenuController : MonoBehaviour
             quitButton.onClick.RemoveListener(QuitGame);
             quitButton.onClick.AddListener(QuitGame);
         }
+
+        // Join modal buttons
+        if (confirmJoinButton != null)
+        {
+            confirmJoinButton.onClick.RemoveListener(ConfirmJoinFromInput);
+            confirmJoinButton.onClick.AddListener(ConfirmJoinFromInput);
+        }
+
+        if (pasteRoomCodeButton != null)
+        {
+            pasteRoomCodeButton.onClick.RemoveListener(PasteClipboardToJoinInput);
+            pasteRoomCodeButton.onClick.AddListener(PasteClipboardToJoinInput);
+        }
+
+        if (closeJoinModalButton != null)
+        {
+            closeJoinModalButton.onClick.RemoveListener(CloseJoinModal);
+            closeJoinModalButton.onClick.AddListener(CloseJoinModal);
+        }
+
+        // Settings buttons & sliders
+        if (closeSettingsButton != null)
+        {
+            closeSettingsButton.onClick.RemoveListener(CloseSettings);
+            closeSettingsButton.onClick.AddListener(CloseSettings);
+        }
+
+        if (masterVolumeSlider != null)
+        {
+            masterVolumeSlider.onValueChanged.RemoveListener(SetMasterVolume);
+            masterVolumeSlider.onValueChanged.AddListener(SetMasterVolume);
+        }
+
+        if (sfxVolumeSlider != null)
+        {
+            sfxVolumeSlider.onValueChanged.RemoveListener(SetSFXVolume);
+            sfxVolumeSlider.onValueChanged.AddListener(SetSFXVolume);
+        }
+
+        if (musicVolumeSlider != null)
+        {
+            musicVolumeSlider.onValueChanged.RemoveListener(SetMusicVolume);
+            musicVolumeSlider.onValueChanged.AddListener(SetMusicVolume);
+        }
+
+        if (environmentVolumeSlider != null)
+        {
+            environmentVolumeSlider.onValueChanged.RemoveListener(SetEnvironmentVolume);
+            environmentVolumeSlider.onValueChanged.AddListener(SetEnvironmentVolume);
+        }
+
+        if (fullscreenToggle != null)
+        {
+            fullscreenToggle.onValueChanged.RemoveListener(SetFullscreen);
+            fullscreenToggle.onValueChanged.AddListener(SetFullscreen);
+        }
+
+        if (qualityDropdown != null)
+        {
+            qualityDropdown.onValueChanged.RemoveListener(SetQualityLevel);
+            qualityDropdown.onValueChanged.AddListener(SetQualityLevel);
+        }
     }
 
     public void PlayAsRunner()
@@ -138,47 +185,6 @@ public class MainMenuController : MonoBehaviour
         SceneManager.LoadScene(gameplaySceneName);
     }
 
-    private void Update()
-    {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-        {
-            if (showBuiltInJoinDialog || (joinModalPanel != null && joinModalPanel.activeSelf))
-            {
-                CloseJoinModal();
-            }
-            else if (showBuiltInSettingsDialog || (settingsPanel != null && settingsPanel.activeSelf))
-            {
-                CloseSettings();
-            }
-        }
-    }
-
-    private void SetMainButtonsInteractable(bool interactable)
-    {
-        if (runnerButton != null) runnerButton.interactable = interactable;
-        if (saboteurButton != null) saboteurButton.interactable = interactable;
-        if (settingsButton != null) settingsButton.interactable = interactable;
-        if (quitButton != null) quitButton.interactable = interactable;
-
-        GraphicRaycaster raycaster = GetComponent<GraphicRaycaster>();
-        if (raycaster != null)
-        {
-            if (joinModalPanel == null && settingsPanel == null)
-            {
-                raycaster.enabled = interactable;
-            }
-            else
-            {
-                raycaster.enabled = true;
-            }
-        }
-
-        if (mainButtonsPanel != null)
-        {
-            mainButtonsPanel.SetActive(interactable);
-        }
-    }
-
     public void PlayAsSaboteur()
     {
         if (joinModalPanel != null)
@@ -194,10 +200,7 @@ public class MainMenuController : MonoBehaviour
         }
         else
         {
-            enteredRoomCode = PlayerPrefs.GetString("LastRoomCode", "");
-            showBuiltInJoinDialog = true;
-            showBuiltInSettingsDialog = false;
-            SetMainButtonsInteractable(false);
+            Debug.LogWarning("[MainMenuController] Join Modal Panel is not assigned in the Inspector.");
         }
     }
 
@@ -208,14 +211,10 @@ public class MainMenuController : MonoBehaviour
         {
             code = roomCodeInputField.text.Trim().ToUpperInvariant();
         }
-        else
-        {
-            code = enteredRoomCode.Trim().ToUpperInvariant();
-        }
 
         if (string.IsNullOrEmpty(code))
         {
-            if (joinStatusText != null) joinStatusText.text = "Please enter a Room Code or IP!";
+            if (joinStatusText != null) joinStatusText.text = "Please enter a Room Code!";
             return;
         }
 
@@ -247,14 +246,12 @@ public class MainMenuController : MonoBehaviour
             {
                 roomCodeInputField.text = clean;
             }
-            enteredRoomCode = clean;
         }
     }
 
     public void CloseJoinModal()
     {
         if (joinModalPanel != null) joinModalPanel.SetActive(false);
-        showBuiltInJoinDialog = false;
         SetMainButtonsInteractable(true);
     }
 
@@ -264,17 +261,11 @@ public class MainMenuController : MonoBehaviour
         {
             SetMainButtonsInteractable(false);
             settingsPanel.SetActive(true);
-
-            if (masterVolumeSlider != null) masterVolumeSlider.value = masterVol;
-            if (sfxVolumeSlider != null) sfxVolumeSlider.value = sfxVol;
-            if (musicVolumeSlider != null) musicVolumeSlider.value = musicVol;
-            if (environmentVolumeSlider != null) environmentVolumeSlider.value = envVol;
+            InitSettingsUIValues();
         }
         else
         {
-            showBuiltInSettingsDialog = true;
-            showBuiltInJoinDialog = false;
-            SetMainButtonsInteractable(false);
+            Debug.LogWarning("[MainMenuController] Settings Panel is not assigned in the Inspector.");
         }
     }
 
@@ -282,7 +273,6 @@ public class MainMenuController : MonoBehaviour
     {
         SaveSettings();
         if (settingsPanel != null) settingsPanel.SetActive(false);
-        showBuiltInSettingsDialog = false;
         SetMainButtonsInteractable(true);
     }
 
@@ -335,6 +325,34 @@ public class MainMenuController : MonoBehaviour
         PlayerPrefs.SetInt("QualityLevel", index);
     }
 
+    private void InitSettingsUIValues()
+    {
+        if (masterVolumeSlider != null) masterVolumeSlider.value = masterVol;
+        if (sfxVolumeSlider != null) sfxVolumeSlider.value = sfxVol;
+        if (musicVolumeSlider != null) musicVolumeSlider.value = musicVol;
+        if (environmentVolumeSlider != null) environmentVolumeSlider.value = envVol;
+        if (fullscreenToggle != null) fullscreenToggle.isOn = Screen.fullScreen;
+        if (qualityDropdown != null) qualityDropdown.value = QualitySettings.GetQualityLevel();
+    }
+
+    private void SetMainButtonsInteractable(bool interactable)
+    {
+        if (runnerButton != null) runnerButton.interactable = interactable;
+        if (saboteurButton != null) saboteurButton.interactable = interactable;
+        if (settingsButton != null) settingsButton.interactable = interactable;
+        if (quitButton != null) quitButton.interactable = interactable;
+
+        if (mainButtonsPanel != null)
+        {
+            CanvasGroup group = mainButtonsPanel.GetComponent<CanvasGroup>();
+            if (group != null)
+            {
+                group.interactable = interactable;
+                group.blocksRaycasts = interactable;
+            }
+        }
+    }
+
     private void LoadSettings()
     {
         masterVol = PlayerPrefs.GetFloat("MasterVolume", 1.0f);
@@ -366,159 +384,5 @@ public class MainMenuController : MonoBehaviour
             AudioManager.Instance.MusicVolume = musicVol;
             AudioManager.Instance.EnvironmentVolume = envVol;
         }
-    }
-
-    private void InitGUIStyles()
-    {
-        if (stylesInit) return;
-
-        dialogBoxStyle = new GUIStyle(GUI.skin.box)
-        {
-            padding = new RectOffset(20, 20, 18, 18)
-        };
-
-        dialogHeaderStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 16,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
-        };
-        dialogHeaderStyle.normal.textColor = new Color(1f, 0.85f, 0.3f);
-
-        dialogLabelStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 12,
-            wordWrap = true
-        };
-        dialogLabelStyle.normal.textColor = Color.white;
-
-        dialogInputStyle = new GUIStyle(GUI.skin.textField)
-        {
-            fontSize = 16,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-            fixedHeight = 34
-        };
-        dialogInputStyle.normal.textColor = new Color(1f, 0.95f, 0.5f);
-
-        dialogButtonStyle = new GUIStyle(GUI.skin.button)
-        {
-            fontSize = 13,
-            fontStyle = FontStyle.Bold,
-            fixedHeight = 32
-        };
-
-        stylesInit = true;
-    }
-
-    private void OnGUI()
-    {
-        if (!showBuiltInJoinDialog && !showBuiltInSettingsDialog)
-            return;
-
-        InitGUIStyles();
-
-        if (showBuiltInJoinDialog)
-        {
-            DrawBuiltInJoinDialog();
-        }
-        else if (showBuiltInSettingsDialog)
-        {
-            DrawBuiltInSettingsDialog();
-        }
-    }
-
-    private void DrawBuiltInJoinDialog()
-    {
-        float width = 420f;
-        float height = 250f;
-        float x = (Screen.width - width) * 0.5f;
-        float y = (Screen.height - height) * 0.5f;
-
-        GUILayout.BeginArea(new Rect(x, y, width, height), dialogBoxStyle);
-
-        GUILayout.Label("JOIN GAME AS SABOTEUR", dialogHeaderStyle);
-        GUILayout.Space(10);
-        GUILayout.Label("Enter Room Code (from Luffy / Host laptop):", dialogLabelStyle);
-        GUILayout.Space(4);
-
-        GUILayout.BeginHorizontal();
-        enteredRoomCode = GUILayout.TextField(enteredRoomCode.ToUpperInvariant(), dialogInputStyle);
-        if (GUILayout.Button("Paste", GUILayout.Width(70), GUILayout.Height(34)))
-        {
-            PasteClipboardToJoinInput();
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(12);
-
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("JOIN HOST", dialogButtonStyle))
-        {
-            ConfirmJoinFromInput();
-        }
-        if (GUILayout.Button("PLAY SOLO (TEST)", dialogButtonStyle))
-        {
-            PlayAsSaboteurSolo();
-        }
-        if (GUILayout.Button("CANCEL", dialogButtonStyle, GUILayout.Width(80)))
-        {
-            CloseJoinModal();
-        }
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(10);
-        GUILayout.Label("<color=#AAAAAA>Tip: Type 'LOCAL01' or leave blank to test on the same PC.</color>", dialogLabelStyle);
-
-        GUILayout.EndArea();
-    }
-
-    private void DrawBuiltInSettingsDialog()
-    {
-        float width = 460f;
-        float height = 360f;
-        float x = (Screen.width - width) * 0.5f;
-        float y = (Screen.height - height) * 0.5f;
-
-        GUILayout.BeginArea(new Rect(x, y, width, height), dialogBoxStyle);
-
-        GUILayout.Label("AUDIO & GAME SETTINGS", dialogHeaderStyle);
-        GUILayout.Space(10);
-
-        GUILayout.Label($"Master Volume: {Mathf.RoundToInt(masterVol * 100)}%", dialogLabelStyle);
-        float newMaster = GUILayout.HorizontalSlider(masterVol, 0f, 1f);
-        if (Mathf.Abs(newMaster - masterVol) > 0.001f) SetMasterVolume(newMaster);
-
-        GUILayout.Space(6);
-        GUILayout.Label($"SFX Volume: {Mathf.RoundToInt(sfxVol * 100)}%", dialogLabelStyle);
-        float newSfx = GUILayout.HorizontalSlider(sfxVol, 0f, 1f);
-        if (Mathf.Abs(newSfx - sfxVol) > 0.001f) SetSFXVolume(newSfx);
-
-        GUILayout.Space(6);
-        GUILayout.Label($"Music Volume: {Mathf.RoundToInt(musicVol * 100)}%", dialogLabelStyle);
-        float newMusic = GUILayout.HorizontalSlider(musicVol, 0f, 1f);
-        if (Mathf.Abs(newMusic - musicVol) > 0.001f) SetMusicVolume(newMusic);
-
-        GUILayout.Space(6);
-        GUILayout.Label($"Environment Volume: {Mathf.RoundToInt(envVol * 100)}%", dialogLabelStyle);
-        float newEnv = GUILayout.HorizontalSlider(envVol, 0f, 1f);
-        if (Mathf.Abs(newEnv - envVol) > 0.001f) SetEnvironmentVolume(newEnv);
-
-        GUILayout.Space(12);
-
-        GUILayout.BeginHorizontal();
-        bool isFull = Screen.fullScreen;
-        bool newFull = GUILayout.Toggle(isFull, " Fullscreen Mode");
-        if (newFull != isFull) SetFullscreen(newFull);
-        GUILayout.EndHorizontal();
-
-        GUILayout.Space(16);
-
-        if (GUILayout.Button("BACK TO MENU", dialogButtonStyle))
-        {
-            CloseSettings();
-        }
-
-        GUILayout.EndArea();
     }
 }

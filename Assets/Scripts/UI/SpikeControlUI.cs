@@ -1,7 +1,7 @@
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using TMPro;
-using UnityEngine.UI;
 
 [DisallowMultipleComponent]
 [AddComponentMenu("UI/Spike Control UI")]
@@ -10,30 +10,35 @@ public class SpikeControlUI : MonoBehaviour
     [Header("Station Reference")]
     [SerializeField] private SpikeControlStation controlStation;
 
-    [Header("Optional Canvas UI References")]
-    [SerializeField] private GameObject panelContainer;
-    [SerializeField] private TMP_Text statusText;
+    [Header("Root Panel")]
+    [SerializeField] private GameObject rootPanel;
+
+    [Header("Text Displays")]
+    [SerializeField] private TMP_Text titleText;
+    [SerializeField] private TMP_Text stationStatusText;
+    [SerializeField] private TMP_Text timerStatusText;
     [SerializeField] private TMP_Text intervalText;
+    [SerializeField] private TMP_Text activeSpikeText;
+
+    [Header("Control Buttons")]
+    [SerializeField] private Button triggerButton;
     [SerializeField] private Button startSequenceButton;
     [SerializeField] private Button stopSequenceButton;
     [SerializeField] private Button toggleStationButton;
+    [SerializeField] private Button closeButton;
 
-    [Header("GUI Configuration")]
-    [SerializeField] private bool enableOnScreenGUI = true;
-    [SerializeField] private Vector2 guiPosition = new Vector2(20, 160);
-    [SerializeField] private Vector2 guiSize = new Vector2(320, 480);
+    private bool isPanelOpen = true;
 
-    private bool isExpanded = true;
-    private GUIStyle headerStyle;
-    private GUIStyle buttonStyle;
-    private GUIStyle labelStyle;
-    private GUIStyle cardStyle;
-    private bool stylesInitialized;
-    private Vector2 spikeScrollPos;
+    private void Awake()
+    {
+        FindControlStation();
+        BindButtonListeners();
+    }
 
     private void Start()
     {
         FindControlStation();
+        UpdateUI();
     }
 
     private void Update()
@@ -46,10 +51,43 @@ public class SpikeControlUI : MonoBehaviour
         Keyboard kb = Keyboard.current;
         if (kb != null && (kb.tKey.wasPressedThisFrame || kb.mKey.wasPressedThisFrame))
         {
-            isExpanded = !isExpanded;
+            TogglePanel();
         }
 
-        UpdateCanvasUI();
+        UpdateUI();
+    }
+
+    private void BindButtonListeners()
+    {
+        if (triggerButton != null)
+        {
+            triggerButton.onClick.RemoveListener(OnTriggerClicked);
+            triggerButton.onClick.AddListener(OnTriggerClicked);
+        }
+
+        if (startSequenceButton != null)
+        {
+            startSequenceButton.onClick.RemoveListener(OnStartSequenceClicked);
+            startSequenceButton.onClick.AddListener(OnStartSequenceClicked);
+        }
+
+        if (stopSequenceButton != null)
+        {
+            stopSequenceButton.onClick.RemoveListener(OnStopSequenceClicked);
+            stopSequenceButton.onClick.AddListener(OnStopSequenceClicked);
+        }
+
+        if (toggleStationButton != null)
+        {
+            toggleStationButton.onClick.RemoveListener(OnToggleStationClicked);
+            toggleStationButton.onClick.AddListener(OnToggleStationClicked);
+        }
+
+        if (closeButton != null)
+        {
+            closeButton.onClick.RemoveListener(OnCloseClicked);
+            closeButton.onClick.AddListener(OnCloseClicked);
+        }
     }
 
     private void FindControlStation()
@@ -71,221 +109,129 @@ public class SpikeControlUI : MonoBehaviour
         return false;
     }
 
-    private void UpdateCanvasUI()
+    private void UpdateUI()
     {
-        if (!IsLocalPlayerSaboteur())
+        bool isSaboteur = IsLocalPlayerSaboteur();
+
+        if (rootPanel != null)
         {
-            if (panelContainer != null && panelContainer.activeSelf)
+            bool shouldShow = isSaboteur && isPanelOpen;
+            if (rootPanel.activeSelf != shouldShow)
             {
-                panelContainer.SetActive(false);
+                rootPanel.SetActive(shouldShow);
             }
-            return;
         }
 
-        if (panelContainer != null && !panelContainer.activeSelf)
-        {
-            panelContainer.SetActive(true);
-        }
-
-        if (controlStation == null)
+        if (!isSaboteur || controlStation == null)
             return;
 
-        if (statusText != null)
+        bool isRunning = controlStation.IsSequenceRunning;
+        bool isActive = controlStation.IsStationActive;
+
+        if (stationStatusText != null)
         {
-            statusText.text = controlStation.IsSequenceRunning
+            stationStatusText.text = isRunning
                 ? "<color=#00FF66>SEQUENCE RUNNING</color>"
-                : (controlStation.IsStationActive ? "<color=#00CCFF>STATION READY</color>" : "<color=#888888>OFFLINE</color>");
+                : (isActive ? "<color=#00CCFF>STATION READY</color>" : "<color=#888888>OFFLINE</color>");
+        }
+
+        if (timerStatusText != null)
+        {
+            timerStatusText.text = isRunning ? $"Interval: {controlStation.SpikeInterval:F1}s" : "Idle";
         }
 
         if (intervalText != null)
         {
             intervalText.text = $"{controlStation.SpikeInterval:F1}s";
         }
-    }
 
-    private void InitStyles()
-    {
-        if (stylesInitialized) return;
-
-        headerStyle = new GUIStyle(GUI.skin.box)
+        if (activeSpikeText != null)
         {
-            fontSize = 13,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
-        };
-
-        buttonStyle = new GUIStyle(GUI.skin.button)
-        {
-            fontSize = 12,
-            fontStyle = FontStyle.Bold
-        };
-
-        labelStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 11,
-            alignment = TextAnchor.MiddleLeft
-        };
-
-        cardStyle = new GUIStyle(GUI.skin.box)
-        {
-            padding = new RectOffset(8, 8, 8, 8)
-        };
-
-        stylesInitialized = true;
-    }
-
-    private void OnGUI()
-    {
-        if (!enableOnScreenGUI || !IsLocalPlayerSaboteur())
-            return;
-
-        InitStyles();
-
-        Rect windowRect = new Rect(guiPosition.x, guiPosition.y, guiSize.x, isExpanded ? guiSize.y : 40);
-
-        Color originalBg = GUI.backgroundColor;
-        Color originalColor = GUI.color;
-
-        GUI.backgroundColor = new Color(0.1f, 0.12f, 0.16f, 0.95f);
-        GUILayout.BeginArea(windowRect, cardStyle);
-
-        GUILayout.BeginHorizontal();
-        GUI.color = new Color(1.0f, 0.4f, 0.2f);
-        GUILayout.Label("<b>▲ MOUNTAIN SPIKE CONTROL</b>", headerStyle, GUILayout.Height(28));
-        GUI.color = Color.white;
-
-        if (GUILayout.Button(isExpanded ? "▲" : "▼", GUILayout.Width(28), GUILayout.Height(28)))
-        {
-            isExpanded = !isExpanded;
-        }
-        GUILayout.EndHorizontal();
-
-        if (isExpanded)
-        {
-            if (controlStation == null)
-            {
-                GUILayout.Space(10);
-                GUILayout.Label("<color=#FF6666>Searching for Spike Control Station...</color>", labelStyle);
-                GUILayout.EndArea();
-                GUI.backgroundColor = originalBg;
-                GUI.color = originalColor;
-                return;
-            }
-
-            GUILayout.Space(6);
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>Station Status:</b>", labelStyle, GUILayout.Width(100));
-            if (!controlStation.IsStationActive)
-            {
-                GUI.color = new Color(0.6f, 0.6f, 0.6f);
-                GUILayout.Label("OFFLINE", labelStyle);
-            }
-            else if (controlStation.IsSequenceRunning)
-            {
-                GUI.color = new Color(0.2f, 1.0f, 0.4f);
-                GUILayout.Label("● ACTIVE SEQUENCE", labelStyle);
-            }
-            else
-            {
-                GUI.color = new Color(0.2f, 0.8f, 1.0f);
-                GUILayout.Label("● READY", labelStyle);
-            }
-            GUI.color = Color.white;
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(6);
-
-            GUILayout.BeginVertical(cardStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"<b>Timing Interval:</b> <color=#00FFAA>{controlStation.SpikeInterval:F1}s</color>", labelStyle);
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("2.0s", buttonStyle)) controlStation.RequestSetIntervalRpc(2.0f);
-            if (GUILayout.Button("3.0s", buttonStyle)) controlStation.RequestSetIntervalRpc(3.0f);
-            if (GUILayout.Button("4.0s", buttonStyle)) controlStation.RequestSetIntervalRpc(4.0f);
-            if (GUILayout.Button("5.0s", buttonStyle)) controlStation.RequestSetIntervalRpc(5.0f);
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("- 0.5s", buttonStyle)) controlStation.RequestSetIntervalRpc(controlStation.SpikeInterval - 0.5f);
-            if (GUILayout.Button("+ 0.5s", buttonStyle)) controlStation.RequestSetIntervalRpc(controlStation.SpikeInterval + 0.5f);
-            GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
-
-            GUILayout.Space(6);
-
-            if (!controlStation.IsSequenceRunning)
-            {
-                GUI.backgroundColor = new Color(0.1f, 0.75f, 0.3f);
-                if (GUILayout.Button("▶ START SEQUENCE", buttonStyle, GUILayout.Height(34)))
-                {
-                    controlStation.RequestStartSequenceRpc();
-                }
-            }
-            else
-            {
-                GUI.backgroundColor = new Color(0.85f, 0.2f, 0.2f);
-                if (GUILayout.Button("■ STOP SEQUENCE", buttonStyle, GUILayout.Height(34)))
-                {
-                    controlStation.RequestStopSequenceRpc();
-                }
-            }
-            GUI.backgroundColor = new Color(0.1f, 0.12f, 0.16f, 0.95f);
-
-            GUILayout.Space(8);
-
-            GUILayout.Label("<b>Underground Spikes:</b>", labelStyle);
-            spikeScrollPos = GUILayout.BeginScrollView(spikeScrollPos, GUILayout.Height(180));
-
-            var spikes = controlStation.Spikes;
-            if (spikes != null && spikes.Count > 0)
-            {
-                for (int i = 0; i < spikes.Count; i++)
-                {
-                    MountainSpike spike = spikes[i];
-                    if (spike == null) continue;
-
-                    GUILayout.BeginHorizontal(cardStyle);
-
-                    string stateBadge = spike.CurrentState switch
-                    {
-                        SpikeState.Underground => "<color=#00EEFF>READY</color>",
-                        SpikeState.Warning => "<color=#FFAA00>RUMBLE</color>",
-                        SpikeState.Emerging => "<color=#FF3300>EMERGE</color>",
-                        SpikeState.Active => "<color=#FF0000>ACTIVE</color>",
-                        SpikeState.Retracting => "<color=#888888>RETRACT</color>",
-                        _ => "READY"
-                    };
-
-                    GUILayout.Label($"<b>#{spike.SpikeNumber}</b> {stateBadge}", labelStyle, GUILayout.Width(130));
-
-                    bool canTrigger = controlStation.IsStationActive && spike.CurrentState == SpikeState.Underground;
-                    GUI.enabled = canTrigger;
-                    if (GUILayout.Button("TRIGGER", buttonStyle, GUILayout.Width(80), GUILayout.Height(22)))
-                    {
-                        controlStation.RequestTriggerSpikeRpc(i);
-                    }
-                    GUI.enabled = true;
-
-                    GUILayout.EndHorizontal();
-                }
-            }
-            else
-            {
-                GUILayout.Label("<color=#888888>No spikes connected to station.</color>", labelStyle);
-            }
-
-            GUILayout.EndScrollView();
-
-            GUILayout.Space(4);
-            GUILayout.Label("<size=9><color=#8899AA>Tip: Runner only hears 3D rumble. Predict their climb & trap!</color></size>", labelStyle);
+            int activeIdx = controlStation.ActiveSpikeIndex;
+            activeSpikeText.text = activeIdx >= 0 ? $"Spike #{activeIdx + 1}" : "None";
         }
 
-        GUILayout.EndArea();
+        // Button interactability
+        if (triggerButton != null)
+        {
+            triggerButton.interactable = isActive && !isRunning;
+        }
 
-        GUI.backgroundColor = originalBg;
-        GUI.color = originalColor;
+        if (startSequenceButton != null)
+        {
+            startSequenceButton.interactable = isActive && !isRunning;
+        }
+
+        if (stopSequenceButton != null)
+        {
+            stopSequenceButton.interactable = isRunning;
+        }
+
+        if (toggleStationButton != null)
+        {
+            toggleStationButton.interactable = true;
+        }
+    }
+
+    public void TogglePanel()
+    {
+        isPanelOpen = !isPanelOpen;
+        if (rootPanel != null)
+        {
+            rootPanel.SetActive(isPanelOpen && IsLocalPlayerSaboteur());
+        }
+    }
+
+    public void SetPanelVisible(bool visible)
+    {
+        isPanelOpen = visible;
+        if (rootPanel != null)
+        {
+            rootPanel.SetActive(isPanelOpen && IsLocalPlayerSaboteur());
+        }
+    }
+
+    public void OnTriggerClicked()
+    {
+        if (controlStation != null)
+        {
+            if (controlStation.IsSequenceRunning)
+            {
+                controlStation.RequestStopSequenceRpc();
+            }
+            else
+            {
+                controlStation.RequestStartSequenceRpc();
+            }
+        }
+    }
+
+    public void OnStartSequenceClicked()
+    {
+        if (controlStation != null)
+        {
+            controlStation.RequestStartSequenceRpc();
+        }
+    }
+
+    public void OnStopSequenceClicked()
+    {
+        if (controlStation != null)
+        {
+            controlStation.RequestStopSequenceRpc();
+        }
+    }
+
+    public void OnToggleStationClicked()
+    {
+        if (controlStation != null)
+        {
+            controlStation.RequestToggleStationRpc();
+        }
+    }
+
+    public void OnCloseClicked()
+    {
+        SetPanelVisible(false);
     }
 }

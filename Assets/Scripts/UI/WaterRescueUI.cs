@@ -11,25 +11,30 @@ public class WaterRescueUI : MonoBehaviour
     [SerializeField] private GameObject uiRoot;
     [SerializeField] private CanvasGroup canvasGroup;
 
-    [Header("Red Vignette Settings")]
-    [SerializeField] private Image vignetteImage;
-    [SerializeField] private Material vignetteMaterial;
-    [SerializeField] private Color vignetteColor = new Color(0.8f, 0.05f, 0.05f, 0.95f);
-    [Range(0f, 1f)]
-    [SerializeField] private float drowningTargetCoverage = 0.75f;
-    [Range(0f, 1f)]
-    [SerializeField] private float failureTargetCoverage = 1.0f;
-
-    [Header("Text Instructions")]
-    [SerializeField] private TMP_Text instructionText;
-    [SerializeField] private TMP_Text pressCountText;
+    [Header("Rescue Contest Bar & Sides")]
+    [SerializeField] private GameObject contestPanelRoot;
     [SerializeField] private Slider contestProgressBar;
+    [SerializeField] private Image progressFillImage;
+    [SerializeField] private GameObject runnerSideContainer;
+    [SerializeField] private TMP_Text runnerSideText;
+    [SerializeField] private GameObject saboteurSideContainer;
+    [SerializeField] private TMP_Text saboteurSideText;
+    [SerializeField] private TMP_Text pressCountText;
 
-    [Header("Laboon Icons")]
+    [Header("Text Displays")]
+    [SerializeField] private TMP_Text instructionText;
+    [SerializeField] private TMP_Text statusText;
+
+    [Header("Laboon Counter UI")]
     [Tooltip("Images representing Laboon rescue tokens. Will be toggled active/inactive based on remaining uses.")]
     [SerializeField] private GameObject[] laboonIconObjects;
     [Tooltip("Optional text fallback displaying whale icons like 🐋 🐋 🐋")]
     [SerializeField] private TMP_Text laboonIconsText;
+
+    [Header("Red Vignette Settings")]
+    [SerializeField] private Image vignetteImage;
+    [SerializeField] private Material vignetteMaterial;
+    [SerializeField] private Color vignetteColor = new Color(0.8f, 0.05f, 0.05f, 0.95f);
 
     [Header("UI Intro Animation")]
     [Tooltip("Animator for the water rescue UI (e.g. TextUI Animator). Plays automatically when entering water rescue.")]
@@ -114,6 +119,7 @@ public class WaterRescueUI : MonoBehaviour
                 SetUIVisible(false);
                 SetVignetteCoverage(0f);
                 StopTextPulse();
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.Falling:
@@ -122,59 +128,75 @@ public class WaterRescueUI : MonoBehaviour
                 localPressCount = 0;
                 UpdatePressCountDisplay(0);
                 SetInstruction("FALLING INTO OCEAN...");
+                SetStatus("Prepare for rescue contest");
+                currentCoverage = 0f;
                 SetVignetteCoverage(0f);
-                AnimateVignetteCoverage(0.25f, 1.2f);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.Drowning:
                 SetUIVisible(true);
                 SetInstruction("VISION FADING...");
-                SetInstruction("PREPARE TO CALL LABOON!");
-                AnimateVignetteCoverage(drowningTargetCoverage, 1.2f);
+                SetStatus("PREPARE TO CALL LABOON!");
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.Contest:
                 SetUIVisible(true);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(true);
+
                 bool isSab = IsLocalPlayerSaboteur();
                 if (isSab)
                 {
                     SetInstruction("PRESS [X] RAPIDLY TO DROWN THE RUNNER!");
+                    SetStatus("Saboteur Drowning Contest Active");
                 }
                 else
                 {
                     SetInstruction("PRESS [X] RAPIDLY TO RESCUE!");
+                    SetStatus("Runner Escape Contest Active");
                 }
+
+                if (runnerSideContainer != null) runnerSideContainer.SetActive(true);
+                if (saboteurSideContainer != null) saboteurSideContainer.SetActive(true);
+
                 StartTextPulse();
                 float contestDuration = WaterRescueManager.Instance != null ? WaterRescueManager.Instance.ContestDuration : 5.0f;
                 StartCoroutine(RunContestProgressBar(contestDuration));
-                currentCoverage = 0.50f;
-                SetVignetteCoverage(0.50f);
                 break;
 
             case WaterRescueState.RunnerWinning:
                 StopTextPulse();
                 AnimateVignetteCoverage(0.0f, 1.2f);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.SaboteurWinning:
                 StopTextPulse();
-                AnimateVignetteCoverage(failureTargetCoverage, 0.8f);
+                AnimateVignetteCoverage(1.0f, 0.8f);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.LaboonRescue:
                 SetInstruction("LABOON IS DIVING WITH YOU...");
+                SetStatus("Laboon Rescue in progress");
                 AnimateVignetteCoverage(0.0f, 1.2f);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.ReturningToGame:
                 SetInstruction("RETURNING TO ISLAND...");
+                SetStatus("Teleporting to safe ground");
                 AnimateVignetteCoverage(0.0f, 0.6f);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.Complete:
                 SetInstruction("");
+                SetStatus("");
                 SetVignetteCoverage(0f);
                 SetUIVisible(false);
+                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
         }
     }
@@ -189,17 +211,23 @@ public class WaterRescueUI : MonoBehaviour
         SetUIVisible(false);
         SetVignetteCoverage(0f);
         StopTextPulse();
+        if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
     }
 
     private void HandleContestResult(int runnerCount, int saboteurCount, bool runnerWon)
     {
         bool isSaboteur = IsLocalPlayerSaboteur();
+
+        if (runnerSideText != null) runnerSideText.text = $"Runner: {runnerCount}";
+        if (saboteurSideText != null) saboteurSideText.text = $"Saboteur: {saboteurCount}";
+
         if (runnerWon)
         {
             string msg = isSaboteur
                 ? $"RUNNER ESCAPED DROWNING!\nRunner: {runnerCount} | Saboteur: {saboteurCount}"
                 : $"LABOON RESCUE SUCCEEDED! 🐋\nRunner: {runnerCount} | Saboteur: {saboteurCount}";
             SetInstruction(msg);
+            SetStatus("Rescue Succeeded");
             AnimateVignetteCoverage(0.0f, 1.2f);
         }
         else
@@ -208,17 +236,22 @@ public class WaterRescueUI : MonoBehaviour
                 ? $"DROWNING SUCCESSFUL! 💀\nSaboteur: {saboteurCount} | Runner: {runnerCount}"
                 : $"RESCUE COUNTERED! 💀\nSaboteur: {saboteurCount} | Runner: {runnerCount}";
             SetInstruction(msg);
+            SetStatus("Drowning Successful");
             AnimateVignetteCoverage(1.0f, 0.8f);
         }
     }
 
     private void Update()
     {
-        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.CurrentState == WaterRescueState.Contest)
+        if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive)
         {
-            float target = WaterRescueManager.Instance.DrowningVignetteProgress;
-            currentCoverage = Mathf.Lerp(currentCoverage, target, Time.deltaTime * 10f);
-            SetVignetteCoverage(currentCoverage);
+            WaterRescueState s = WaterRescueManager.Instance.CurrentState;
+            if (s == WaterRescueState.Falling || s == WaterRescueState.Drowning || s == WaterRescueState.Contest)
+            {
+                float target = WaterRescueManager.Instance.DrowningVignetteProgress;
+                currentCoverage = Mathf.Lerp(currentCoverage, target, Time.deltaTime * 8f);
+                SetVignetteCoverage(currentCoverage);
+            }
         }
     }
 
@@ -256,6 +289,14 @@ public class WaterRescueUI : MonoBehaviour
         if (instructionText != null)
         {
             instructionText.text = text;
+        }
+    }
+
+    private void SetStatus(string text)
+    {
+        if (statusText != null)
+        {
+            statusText.text = text;
         }
     }
 
@@ -342,33 +383,6 @@ public class WaterRescueUI : MonoBehaviour
         vignetteCoverageCoroutine = StartCoroutine(VignetteCoverageRoutine(targetCoverage, duration));
     }
 
-    private void AnimateContestVignetteCoverage(float targetCoverage, float duration)
-    {
-        if (vignetteCoverageCoroutine != null)
-        {
-            StopCoroutine(vignetteCoverageCoroutine);
-        }
-
-        vignetteCoverageCoroutine = StartCoroutine(ContestVignetteRoutine(targetCoverage, duration));
-    }
-
-    private IEnumerator ContestVignetteRoutine(float target, float duration)
-    {
-        float speed = Mathf.Abs(target - currentCoverage) / Mathf.Max(duration, 0.1f);
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            currentCoverage = Mathf.MoveTowards(currentCoverage, target, speed * Time.deltaTime);
-            SetVignetteCoverage(currentCoverage);
-            yield return null;
-        }
-
-        SetVignetteCoverage(target);
-        vignetteCoverageCoroutine = null;
-    }
-
     private IEnumerator VignetteCoverageRoutine(float target, float duration)
     {
         float start = currentCoverage;
@@ -417,22 +431,47 @@ public class WaterRescueUI : MonoBehaviour
 
     private IEnumerator RunContestProgressBar(float duration)
     {
-        if (contestProgressBar == null)
-            yield break;
-
-        contestProgressBar.gameObject.SetActive(true);
-        contestProgressBar.value = 1f;
         float elapsed = 0f;
+
+        if (contestProgressBar != null)
+        {
+            contestProgressBar.gameObject.SetActive(true);
+            contestProgressBar.value = 1f;
+        }
+
+        if (progressFillImage != null)
+        {
+            progressFillImage.fillAmount = 1f;
+        }
 
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            contestProgressBar.value = 1f - (elapsed / duration);
+            float progress = 1f - (elapsed / duration);
+
+            if (contestProgressBar != null)
+            {
+                contestProgressBar.value = progress;
+            }
+
+            if (progressFillImage != null)
+            {
+                progressFillImage.fillAmount = progress;
+            }
+
             yield return null;
         }
 
-        contestProgressBar.value = 0f;
-        contestProgressBar.gameObject.SetActive(false);
+        if (contestProgressBar != null)
+        {
+            contestProgressBar.value = 0f;
+            contestProgressBar.gameObject.SetActive(false);
+        }
+
+        if (progressFillImage != null)
+        {
+            progressFillImage.fillAmount = 0f;
+        }
     }
 
     private void StartTextPulse()

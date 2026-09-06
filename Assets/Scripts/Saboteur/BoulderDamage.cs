@@ -3,8 +3,8 @@ using Unity.Netcode;
 
 public class BoulderDamage : MonoBehaviour
 {
-    [SerializeField] private float damage = 30f;
-    [SerializeField] private float knockbackForce = 10f;
+    [SerializeField] private float damage = 20f;
+    [SerializeField] private float knockbackForce = 7f;
     [SerializeField] private float upwardForce = 3f;
     [SerializeField] private float knockbackDuration = 0.5f;
 

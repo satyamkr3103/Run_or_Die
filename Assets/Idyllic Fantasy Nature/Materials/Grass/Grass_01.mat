@@ -187,7 +187,7 @@ Material:
     - _Value: 2.28
     - _WINDQUALITY: 4
     - _WIND_OVERLAY: 1
-    - _Wave_Scale: 0.192
+    - _Wave_Scale: 0.16
     - _WindDensity: 1.56
     - _WindMovement: 1
     - _WindQuality: 1

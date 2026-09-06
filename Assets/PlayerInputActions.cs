@@ -478,6 +478,15 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""FindRunner"",
+                    ""type"": ""Button"",
+                    ""id"": ""a51b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
                 }
             ],
             ""bindings"": [
@@ -538,12 +547,45 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
                 },
                 {
                     ""name"": """",
+                    ""id"": ""a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"",
+                    ""path"": ""<Keyboard>/a"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Keyboard&Mouse"",
+                    ""action"": ""CameraLeft"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
                     ""id"": ""15ba7f69-e083-4b14-9748-7d9b231cf0fb"",
                     ""path"": ""<Keyboard>/rightArrow"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",
                     ""action"": ""CameraRight"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""b2c3d4e5-f6a7-8b9c-0d1e-2f3a4b5c6d7e"",
+                    ""path"": ""<Keyboard>/d"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Keyboard&Mouse"",
+                    ""action"": ""CameraRight"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""c3d4e5f6-a7b8-9c0d-1e2f-3a4b5c6d7e8f"",
+                    ""path"": ""<Keyboard>/f"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Keyboard&Mouse"",
+                    ""action"": ""FindRunner"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -631,6 +673,7 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
         m_Saboteur_CameraLeft = m_Saboteur.FindAction("CameraLeft", throwIfNotFound: true);
         m_Saboteur_CameraRight = m_Saboteur.FindAction("CameraRight", throwIfNotFound: true);
         m_Saboteur_TriggerBomb = m_Saboteur.FindAction("TriggerBomb", throwIfNotFound: true);
+        m_Saboteur_FindRunner = m_Saboteur.FindAction("FindRunner", throwIfNotFound: true);
     }
 
     ~@PlayerInputActions()
@@ -891,6 +934,7 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
     private readonly InputAction m_Saboteur_CameraLeft;
     private readonly InputAction m_Saboteur_CameraRight;
     private readonly InputAction m_Saboteur_TriggerBomb;
+    private readonly InputAction m_Saboteur_FindRunner;
     /// <summary>
     /// Provides access to input actions defined in input action map "Saboteur".
     /// </summary>
@@ -926,6 +970,10 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Saboteur/TriggerBomb".
         /// </summary>
         public InputAction @TriggerBomb => m_Wrapper.m_Saboteur_TriggerBomb;
+        /// <summary>
+        /// Provides access to the underlying input action "Saboteur/FindRunner".
+        /// </summary>
+        public InputAction @FindRunner => m_Wrapper.m_Saboteur_FindRunner;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -970,6 +1018,9 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
             @TriggerBomb.started += instance.OnTriggerBomb;
             @TriggerBomb.performed += instance.OnTriggerBomb;
             @TriggerBomb.canceled += instance.OnTriggerBomb;
+            @FindRunner.started += instance.OnFindRunner;
+            @FindRunner.performed += instance.OnFindRunner;
+            @FindRunner.canceled += instance.OnFindRunner;
         }
 
         /// <summary>
@@ -999,6 +1050,9 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
             @TriggerBomb.started -= instance.OnTriggerBomb;
             @TriggerBomb.performed -= instance.OnTriggerBomb;
             @TriggerBomb.canceled -= instance.OnTriggerBomb;
+            @FindRunner.started -= instance.OnFindRunner;
+            @FindRunner.performed -= instance.OnFindRunner;
+            @FindRunner.canceled -= instance.OnFindRunner;
         }
 
         /// <summary>
@@ -1210,5 +1264,12 @@ public partial class @PlayerInputActions: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnTriggerBomb(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "FindRunner" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnFindRunner(InputAction.CallbackContext context);
     }
 }

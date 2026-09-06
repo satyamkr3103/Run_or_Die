@@ -55,7 +55,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2129943252
+  GlobalObjectIdHash: 3285638591
   InScenePlacedSourceGlobalObjectIdHash: 2129943252
   DeferredDespawnTick: 0
   Ownership: 1
@@ -194,8 +194,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ExplosionAbility
   ShowTopMostFoldoutHeaderGroup: 1
   explosionPrefab: {fileID: 5576369983264231418, guid: 11fd8ec3b58fbfe4096d2d1301b3aadf, type: 3}
-  explosionRadius: 5
-  runnerDamage: 50
+  explosionRadius: 4
+  runnerDamage: 25
   knockbackForce: 12
   upwardForce: 4
   knockbackDuration: 0.5
@@ -268,7 +268,7 @@ MonoBehaviour:
   knockbackDuration: 0.5
   warningDuration: 1
   warningPrefab: {fileID: 1501205797230912041, guid: d6c9aabb7204fc24ea79fb6adea16671, type: 3}
-  blastPrefab: {fileID: 5576369983264231418, guid: 11fd8ec3b58fbfe4096d2d1301b3aadf, type: 3}
+  blastPrefab: {fileID: 0}
   energyCost: 20
   energy: {fileID: 73508643803364545}
 --- !u!114 &230521161190860856
@@ -284,7 +284,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TriggerBombAbility
   ShowTopMostFoldoutHeaderGroup: 1
-  energyCost: 20
+  energyCost: 10
   searchRadius: 4
   blastRadius: 5
   runnerDamage: 45

@@ -123,43 +123,37 @@ public class SaboteurController : NetworkBehaviour
         return canUse;
     }
 
-    private void OnExplosion(
-        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    public SaboteurAbilityManager AbilityManager => abilityManager;
+    public ExplosionAbility ExplosionAbility => explosionAbility;
+    public BoulderAbility BoulderAbility => boulderAbility;
+    public PushBlastAbility PushBlastAbility => pushBlastAbility;
+    public TriggerBombAbility TriggerBombAbility => triggerBombAbility;
+
+    public void TriggerExplosion()
     {
-        if (!CanUseAbility())
+        if (!CanUseAbility() || explosionAbility == null || targeting == null)
             return;
 
-        if (explosionAbility == null)
-            return;
-
-        Vector3 targetPosition =
-            targeting.GetTargetPosition();
-
+        Vector3 targetPosition = targeting.GetTargetPosition();
         GameAudio.PlayAbilityActivate(targetPosition);
         explosionAbility.Activate(targetPosition);
-
         abilityManager.StartCooldown();
     }
 
-    private void OnBoulder(
-        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    public void TriggerBoulder()
     {
-        if (!CanUseAbility())
+        if (!CanUseAbility() || targeting == null)
             return;
 
-        Vector3 spawnPosition =
-            targeting.GetTargetPosition();
-
+        Vector3 spawnPosition = targeting.GetTargetPosition();
         GameAudio.PlayAbilityActivate(spawnPosition);
         RequestBoulderRpc(spawnPosition);
-
         abilityManager.StartCooldown();
     }
 
-    private void OnPushBlast(
-        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    public void TriggerPushBlast()
     {
-        if (!CanUseAbility())
+        if (!CanUseAbility() || targeting == null)
             return;
 
         if (pushBlastAbility == null)
@@ -170,19 +164,15 @@ public class SaboteurController : NetworkBehaviour
         if (pushBlastAbility == null)
             return;
 
-        Vector3 targetPosition =
-            targeting.GetTargetPosition();
-
+        Vector3 targetPosition = targeting.GetTargetPosition();
         GameAudio.PlayAbilityActivate(targetPosition);
         RequestPushBlastRpc(targetPosition);
-
         abilityManager.StartCooldown();
     }
 
-    private void OnTriggerBomb(
-        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    public void OnTriggerBombAbility()
     {
-        if (!CanUseAbility())
+        if (!CanUseAbility() || targeting == null)
             return;
 
         if (triggerBombAbility == null)
@@ -193,13 +183,34 @@ public class SaboteurController : NetworkBehaviour
         if (triggerBombAbility == null)
             return;
 
-        Vector3 targetPosition =
-            targeting.GetTargetPosition();
-
+        Vector3 targetPosition = targeting.GetTargetPosition();
         GameAudio.PlayAbilityActivate(targetPosition);
         triggerBombAbility.Activate(targetPosition);
-
         abilityManager.StartCooldown();
+    }
+
+    private void OnExplosion(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        TriggerExplosion();
+    }
+
+    private void OnBoulder(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        TriggerBoulder();
+    }
+
+    private void OnPushBlast(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        TriggerPushBlast();
+    }
+
+    private void OnTriggerBomb(
+        UnityEngine.InputSystem.InputAction.CallbackContext context)
+    {
+        OnTriggerBombAbility();
     }
 
     [Rpc(

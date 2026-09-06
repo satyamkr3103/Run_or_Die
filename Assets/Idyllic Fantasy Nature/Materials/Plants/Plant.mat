@@ -149,7 +149,7 @@ Material:
     - _Surface: 0
     - _Value: 0.2
     - _WIND_OVERLAY: 0
-    - _Wave_Scale: 0.192
+    - _Wave_Scale: 0.16
     - _WindDensity: 0
     - _WindSpeed: 1
     - _WindSpeed2: 0

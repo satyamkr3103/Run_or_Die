@@ -50,6 +50,71 @@ public class WaterRescueManager : NetworkBehaviour
     [SerializeField] private GameObject laboonPrefab;
     [SerializeField] private UnderwaterVisualController underwaterVisualController;
 
+    [Header("Fixed Respawn Points (Prototype Scene)")]
+    [Tooltip("Fixed points in the map where the player can respawn after water rescue. The closest point to where the player fell into the water will be chosen.")]
+    [SerializeField] private System.Collections.Generic.List<Transform> fixedRespawnPoints = new System.Collections.Generic.List<Transform>();
+
+    [Tooltip("If true, runnerWinSpawnHeight is added above the fixed point so the runner drops in from the air. If false, runner spawns exactly at the fixed point.")]
+    [SerializeField] private bool applySpawnHeightToFixedPoints = true;
+
+    [Header("Prototype Scene Laboon Paths (Multiple Pairs)")]
+    [Tooltip("Multiple pairs of (startPoint, endPoint) for Laboon in the Prototype scene. The pair whose starting point is closest to the player's chosen respawn point will be chosen.")]
+    [SerializeField] private System.Collections.Generic.List<LaboonPathPair> prototypeLaboonPaths = new System.Collections.Generic.List<LaboonPathPair>();
+
+    [Tooltip("Prefab for Laboon in the Prototype scene (if null, falls back to laboonPrefab).")]
+    [SerializeField] private GameObject prototypeLaboonPrefab;
+
+    [Tooltip("Default travel duration in seconds for Laboon in the Prototype scene.")]
+    [SerializeField] private float prototypeLaboonTravelDuration = 3.5f;
+
+    [Tooltip("Default height arc for Laboon travel in Prototype (e.g. 4m gives an arched jump across the sky).")]
+    [SerializeField] private float prototypeLaboonArcHeight = 4.0f;
+
+    [Tooltip("Whether Laboon in the Prototype scene faces its movement direction.")]
+    [SerializeField] private bool prototypeLaboonFaceDirection = true;
+
+    [Tooltip("Whether Prototype Laboon travel plays the whale call audio.")]
+    [SerializeField] private bool prototypeLaboonPlayWhaleCall = true;
+
+    public enum LaboonPathMode
+    {
+        CameraRelativeAlwaysVisible,
+        FixedWorldTransforms
+    }
+
+    [Header("Laboon View Framing Mode")]
+    [Tooltip("CameraRelativeAlwaysVisible dynamically positions Laboon in the background directly behind Luffy facing towards Luffy, so Laboon is ALWAYS 100% visible on screen regardless of jump angle or 180° camera rotation.")]
+    [SerializeField] private LaboonPathMode laboonPathMode = LaboonPathMode.CameraRelativeAlwaysVisible;
+
+    [Header("Camera-Relative Trajectory Settings")]
+    [Tooltip("Distance behind Luffy (in background view) where Laboon spawns.")]
+    [SerializeField] private float laboonStartDistanceBehindLuffy = 25.0f;
+
+    [Tooltip("Distance past Luffy towards foreground/camera where Laboon ends.")]
+    [SerializeField] private float laboonEndDistancePastLuffy = 10.0f;
+
+    [Tooltip("Master vertical Y offset for Laboon trajectory (negative values push Laboon deeper into the ocean).")]
+    [SerializeField] private float laboonVerticalOffset = 0.0f;
+
+    [Tooltip("Height offset for Laboon start point relative to Luffy.")]
+    [SerializeField] private float laboonStartHeightOffset = -1.5f;
+
+    [Tooltip("Height offset for Laboon end point relative to Luffy.")]
+    [SerializeField] private float laboonEndHeightOffset = -1.5f;
+
+    [Tooltip("Arc height for camera-relative travel.")]
+    [SerializeField] private float laboonCameraRelativeArc = 3.5f;
+
+    [Header("Water Rescue Scene Laboon References")]
+    [Tooltip("Reference to WaterRescueSceneLaboonPath in the WaterRescueScene.")]
+    [SerializeField] private WaterRescueSceneLaboonPath waterRescueSceneLaboonPath;
+    [Tooltip("Fallback start transform in Water Rescue Scene if WaterRescueSceneLaboonPath component is not used.")]
+    [SerializeField] private Transform rescueSceneLaboonStartPoint;
+    [Tooltip("Fallback end transform in Water Rescue Scene if WaterRescueSceneLaboonPath component is not used.")]
+    [SerializeField] private Transform rescueSceneLaboonEndPoint;
+    [Tooltip("Prefab for Laboon in Water Rescue Scene (falls back to laboonPrefab if null).")]
+    [SerializeField] private GameObject rescueSceneLaboonPrefab;
+
     public enum RescueCameraMode
     {
         PositionAndLookAtRunner,
@@ -186,6 +251,11 @@ public class WaterRescueManager : NetworkBehaviour
                 underwaterVisualController = FindFirstObjectByType<UnderwaterVisualController>();
             }
 
+            if (waterRescueSceneLaboonPath == null)
+            {
+                waterRescueSceneLaboonPath = FindFirstObjectByType<WaterRescueSceneLaboonPath>();
+            }
+
             if (isRescueActive.Value || currentState.Value != WaterRescueState.None)
             {
                 EnableRescuePresentation(true);
@@ -299,7 +369,7 @@ public class WaterRescueManager : NetworkBehaviour
             LoadRescueSceneServer();
         }
 
-        Vector3 safeGround = FindNearestSafeGround(fallPosition);
+        Vector3 safeGround = FindBestRespawnGround(fallPosition);
 
         Transform spawnPoint = fallbackSpawnPoint != null
             ? fallbackSpawnPoint
@@ -430,15 +500,32 @@ public class WaterRescueManager : NetworkBehaviour
     private IEnumerator ServerRescueSequenceCoroutine()
     {
         currentState.Value = WaterRescueState.Falling;
-        drowningVignetteProgress.Value = 0.20f;
-        yield return new WaitForSeconds(fallingDuration);
+        drowningVignetteProgress.Value = 0.0f;
+
+        // 1. Slow, gradual rise during Falling state (0.00 -> 0.15 over fallingDuration)
+        float fallingElapsed = 0f;
+        while (fallingElapsed < fallingDuration)
+        {
+            fallingElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(fallingElapsed / fallingDuration);
+            drowningVignetteProgress.Value = Mathf.Lerp(0.00f, 0.15f, Mathf.SmoothStep(0f, 1f, t));
+            yield return null;
+        }
 
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
             yield break;
 
         currentState.Value = WaterRescueState.Drowning;
-        drowningVignetteProgress.Value = 0.45f;
-        yield return new WaitForSeconds(drowningDuration);
+
+        // 2. Slow, gradual continuation during Drowning state (0.15 -> 0.30 over drowningDuration)
+        float drowningElapsed = 0f;
+        while (drowningElapsed < drowningDuration)
+        {
+            drowningElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(drowningElapsed / drowningDuration);
+            drowningVignetteProgress.Value = Mathf.Lerp(0.15f, 0.30f, Mathf.SmoothStep(0f, 1f, t));
+            yield return null;
+        }
 
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
             yield break;
@@ -451,14 +538,15 @@ public class WaterRescueManager : NetworkBehaviour
             lastSaboteurTapTime = 0f;
 
             currentState.Value = WaterRescueState.Contest;
-            drowningVignetteProgress.Value = 0.50f;
+            // Contest starts seamlessly at current 0.30f without any sudden snap or decrease
 
             float contestElapsed = 0f;
             while (contestElapsed < contestDuration)
             {
                 contestElapsed += Time.deltaTime;
 
-                drowningVignetteProgress.Value = Mathf.Clamp(drowningVignetteProgress.Value + 0.035f * Time.deltaTime, 0.04f, 0.98f);
+                // Subtle ambient creep inward (0.02f / sec) if no one taps
+                drowningVignetteProgress.Value = Mathf.Clamp(drowningVignetteProgress.Value + 0.02f * Time.deltaTime, 0.04f, 0.98f);
                 yield return null;
             }
 
@@ -518,18 +606,38 @@ public class WaterRescueManager : NetworkBehaviour
     {
         OnContestResult?.Invoke(runnerCount, saboteurCount, runnerWon);
     }
+    [Header("Laboon Throw Settings")]
+    [Tooltip("Duration in seconds of Luffy being thrown from Laboon to the island spawn point.")]
+    [SerializeField] private float laboonThrowDuration = 1.4f;
+
+    [Tooltip("Arc height in meters of Luffy's thrown trajectory to the island.")]
+    [SerializeField] private float laboonThrowArcHeight = 12.0f;
 
     private IEnumerator ExecuteRunnerWinSequence()
     {
+        // 1. Play Laboon travel in WaterRescueScene (underwater presentation)
         PlayLaboonRescueRpc(currentFallData.fallPosition);
 
         currentState.Value = WaterRescueState.LaboonRescue;
         yield return new WaitForSeconds(laboonRescueDuration);
 
+        // 2. Select closest Laboon path pair & nearest spawn point on island based on fall position
         currentState.Value = WaterRescueState.ReturningToGame;
-        yield return new WaitForSeconds(returnDelay);
 
-        TeleportRunnerRpc(currentFallData.runnerNetworkObjectId, currentFallData.nearestSafeGround + Vector3.up * runnerWinSpawnHeight);
+        Vector3 targetSpawnPos = currentFallData.nearestSafeGround;
+        LaboonPathPair chosenPair = GetClosestLaboonPathPair(currentFallData.fallPosition);
+
+        Vector3 throwStartPos = (chosenPair != null && chosenPair.startPoint != null)
+            ? chosenPair.startPoint.position + Vector3.up * 2f
+            : targetSpawnPos + Vector3.up * 15f;
+
+        // 3. Play Prototype Laboon travel in Prototype scene
+        PlayPrototypeLaboonRescueRpc(currentFallData.fallPosition);
+
+        // 4. Animate Luffy being thrown by Laboon from the path start onto the nearest spawn point!
+        AnimateRunnerThrowRpc(currentFallData.runnerNetworkObjectId, throwStartPos, targetSpawnPos, laboonThrowDuration, laboonThrowArcHeight);
+
+        yield return new WaitForSeconds(Mathf.Max(laboonThrowDuration, returnDelay));
 
         currentState.Value = WaterRescueState.Complete;
 
@@ -547,12 +655,242 @@ public class WaterRescueManager : NetworkBehaviour
     }
 
     [Rpc(SendTo.Everyone)]
+    private void AnimateRunnerThrowRpc(ulong runnerNetworkObjectId, Vector3 startPos, Vector3 targetPos, float duration, float arcHeight)
+    {
+        StartCoroutine(RunnerThrowRoutine(runnerNetworkObjectId, startPos, targetPos, duration, arcHeight));
+    }
+
+    private IEnumerator RunnerThrowRoutine(ulong runnerNetworkObjectId, Vector3 startPos, Vector3 targetPos, float duration, float arcHeight)
+    {
+        if (NetworkManager.Singleton == null ||
+            NetworkManager.Singleton.SpawnManager == null ||
+            !NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(runnerNetworkObjectId, out NetworkObject netObj))
+        {
+            yield break;
+        }
+
+        Transform runnerTr = netObj.transform;
+        Rigidbody rb = netObj.GetComponent<Rigidbody>();
+        RunnerMovement movement = netObj.GetComponent<RunnerMovement>();
+
+        if (movement != null)
+        {
+            movement.SetRescueLock(true);
+        }
+
+        bool origWasKinematic = rb != null && rb.isKinematic;
+        if (rb != null)
+        {
+            rb.isKinematic = true;
+            rb.linearVelocity = Vector3.zero;
+        }
+
+        float elapsed = 0f;
+        duration = Mathf.Max(duration, 0.2f);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+
+            Vector3 currentPos = Vector3.Lerp(startPos, targetPos, smoothT);
+            currentPos.y += Mathf.Sin(t * Mathf.PI) * arcHeight;
+
+            float nextT = Mathf.Clamp01((elapsed + 0.03f) / duration);
+            Vector3 nextPos = Vector3.Lerp(startPos, targetPos, Mathf.SmoothStep(0f, 1f, nextT));
+            nextPos.y += Mathf.Sin(nextT * Mathf.PI) * arcHeight;
+
+            Vector3 flightDir = nextPos - currentPos;
+
+            var netTransform = netObj.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            if (netTransform != null)
+            {
+                netTransform.Teleport(
+                    currentPos,
+                    flightDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(flightDir.normalized) : runnerTr.rotation,
+                    runnerTr.localScale
+                );
+            }
+            else
+            {
+                runnerTr.position = currentPos;
+                if (flightDir.sqrMagnitude > 0.001f)
+                {
+                    runnerTr.rotation = Quaternion.LookRotation(flightDir.normalized);
+                }
+            }
+
+            yield return null;
+        }
+
+        runnerTr.position = targetPos;
+
+        if (rb != null)
+        {
+            rb.isKinematic = origWasKinematic;
+            rb.position = targetPos;
+            rb.linearVelocity = Vector3.zero;
+        }
+
+        if (netObj.IsOwner && movement != null)
+        {
+            CameraShake.ShakeLanding();
+            GameAudio.PlayLanding(targetPos, isHeavy: true);
+            movement.SetRescueLock(false);
+        }
+    }
+
+    public GameObject GetLaboonPrefab()
+    {
+        if (laboonPrefab != null) return laboonPrefab;
+        if (prototypeLaboonPrefab != null) return prototypeLaboonPrefab;
+        if (rescueSceneLaboonPrefab != null) return rescueSceneLaboonPrefab;
+        return null;
+    }
+
+    public (Vector3 startPos, Vector3 endPos) GetCameraRelativeLaboonPath(Vector3 fallPosition)
+    {
+        Transform runner = FindRunnerTransform();
+
+        // Prefer active runner's current transform position in the active scene (e.g. WaterRescueScene or Prototype)
+        Vector3 runnerCenter;
+        if (runner != null && runner.gameObject.activeInHierarchy)
+        {
+            runnerCenter = runner.position;
+        }
+        else if (fallPosition != Vector3.zero)
+        {
+            runnerCenter = fallPosition;
+        }
+        else
+        {
+            runnerCenter = Vector3.zero;
+        }
+
+        // Prefer waterRescueCamera if active during rescue presentation, otherwise Camera.main
+        Camera cam = (waterRescueCamera != null && waterRescueCamera.enabled && waterRescueCamera.gameObject.activeInHierarchy)
+            ? waterRescueCamera
+            : Camera.main;
+
+        if (cam == null || !cam.enabled)
+        {
+            cam = FindFirstObjectByType<Camera>();
+        }
+
+        Vector3 viewForward = Vector3.forward;
+
+        if (cam != null && cam.enabled)
+        {
+            // Direction from camera towards Luffy (pointing straight into background behind Luffy)
+            Vector3 camToLuffy = runnerCenter - cam.transform.position;
+            camToLuffy.y = 0f;
+
+            if (camToLuffy.sqrMagnitude > 0.01f)
+            {
+                viewForward = camToLuffy.normalized;
+            }
+            else
+            {
+                viewForward = cam.transform.forward;
+                viewForward.y = 0f;
+                if (viewForward.sqrMagnitude > 0.01f) viewForward.Normalize();
+                else viewForward = runner != null ? runner.forward : Vector3.forward;
+            }
+        }
+        else if (runner != null)
+        {
+            viewForward = runner.forward;
+            viewForward.y = 0f;
+            if (viewForward.sqrMagnitude > 0.01f) viewForward.Normalize();
+            else viewForward = Vector3.forward;
+        }
+
+        float startYOffset = laboonStartHeightOffset + laboonVerticalOffset;
+        float endYOffset = laboonEndHeightOffset + laboonVerticalOffset;
+
+        Vector3 startPos = runnerCenter + viewForward * laboonStartDistanceBehindLuffy + Vector3.up * startYOffset;
+        Vector3 endPos = runnerCenter - viewForward * laboonEndDistancePastLuffy + Vector3.up * endYOffset;
+
+        return (startPos, endPos);
+    }
+
+    [Rpc(SendTo.Everyone)]
     private void PlayLaboonRescueRpc(Vector3 fallPosition)
     {
         if (underwaterVisualController != null) underwaterVisualController.PrepareForLaboon();
         else UnderwaterVisualController.Instance?.PrepareForLaboon();
 
-        LaboonRescueVisual.PlayRescueAnimation(fallPosition, laboonPrefab);
+        GameObject prefab = rescueSceneLaboonPrefab != null ? rescueSceneLaboonPrefab : GetLaboonPrefab();
+
+        // 1. Use fixed world transforms ONLY if explicitly configured in Inspector mode
+        if (laboonPathMode == LaboonPathMode.FixedWorldTransforms)
+        {
+            if (waterRescueSceneLaboonPath == null)
+            {
+                waterRescueSceneLaboonPath = WaterRescueSceneLaboonPath.Instance ?? FindFirstObjectByType<WaterRescueSceneLaboonPath>();
+            }
+
+            if (waterRescueSceneLaboonPath != null && waterRescueSceneLaboonPath.StartPoint != null && waterRescueSceneLaboonPath.EndPoint != null)
+            {
+                waterRescueSceneLaboonPath.PlayTravel(laboonRescueDuration, prefab);
+                return;
+            }
+        }
+
+        // 2. CameraRelativeAlwaysVisible (Default): Dynamically position Laboon directly behind Luffy facing towards Luffy & camera!
+        var (startPos, endPos) = GetCameraRelativeLaboonPath(fallPosition);
+        LaboonTravelVisual.SpawnAndTravel(
+            prefab,
+            startPos,
+            endPos,
+            laboonRescueDuration,
+            arcHeight: laboonCameraRelativeArc,
+            faceDirection: true,
+            playWhaleCall: true
+        );
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void PlayPrototypeLaboonRescueRpc(Vector3 targetRespawnPoint)
+    {
+        GameObject prefabToUse = prototypeLaboonPrefab != null ? prototypeLaboonPrefab : GetLaboonPrefab();
+
+        // 1. Prioritize custom Prototype Laboon Path pairs (e.g. 1stPoint set up in Inspector!)
+        LaboonPathPair chosenPair = GetClosestLaboonPathPair(targetRespawnPoint);
+
+        if (chosenPair != null && chosenPair.startPoint != null && chosenPair.endPoint != null)
+        {
+            float duration = chosenPair.customDuration > 0f ? chosenPair.customDuration : prototypeLaboonTravelDuration;
+            float arc = chosenPair.customArcHeight >= 0f ? chosenPair.customArcHeight : prototypeLaboonArcHeight;
+
+            LaboonTravelVisual.SpawnAndTravel(
+                prefabToUse,
+                chosenPair.startPoint.position,
+                chosenPair.endPoint.position,
+                duration,
+                arc,
+                prototypeLaboonFaceDirection,
+                prototypeLaboonPlayWhaleCall
+            );
+
+            Debug.Log($"[WaterRescueManager] Spawning Prototype Laboon travel along custom path '{chosenPair.pathName}' near respawn point {targetRespawnPoint}.");
+            return;
+        }
+
+        // 2. Fallback to Camera-Relative travel if no custom path pair was configured
+        var (startPos, endPos) = GetCameraRelativeLaboonPath(targetRespawnPoint);
+        LaboonTravelVisual.SpawnAndTravel(
+            prefabToUse,
+            startPos,
+            endPos,
+            prototypeLaboonTravelDuration,
+            arcHeight: prototypeLaboonArcHeight,
+            faceDirection: prototypeLaboonFaceDirection,
+            playWhaleCall: prototypeLaboonPlayWhaleCall
+        );
+
+        Debug.Log($"[WaterRescueManager] Spawning Prototype Laboon travel near target respawn point {targetRespawnPoint}.");
     }
 
     private IEnumerator ExecuteSaboteurWinSequence()
@@ -888,6 +1226,225 @@ public class WaterRescueManager : NetworkBehaviour
             if (r.IsOwner) return r;
         }
         return null;
+    }
+
+    /// <summary>
+    /// Chooses the respawn ground position for the Runner.
+    /// Prefers the closest fixed respawn point near the water fall point.
+    /// If none are configured, falls back to procedural safe ground detection.
+    /// </summary>
+    public Vector3 FindBestRespawnGround(Vector3 fallPosition)
+    {
+        Transform bestFixed = GetClosestFixedRespawnPointTransform(fallPosition);
+        if (bestFixed != null)
+        {
+            Vector3 pos = bestFixed.position;
+            if (applySpawnHeightToFixedPoints)
+            {
+                pos.y += runnerWinSpawnHeight;
+            }
+            Debug.Log($"[WaterRescueManager] Selected closest fixed respawn point: '{bestFixed.name}' at {pos} for water fall at {fallPosition}.");
+            return pos;
+        }
+
+        return FindNearestSafeGround(fallPosition);
+    }
+
+    /// <summary>
+    /// Returns true if an active fixed respawn point is configured and will be used for this fall position.
+    /// </summary>
+    public bool HasActiveFixedRespawnPoint(Vector3 fallPosition)
+    {
+        return GetClosestFixedRespawnPointTransform(fallPosition) != null;
+    }
+
+    /// <summary>
+    /// Searches for the closest fixed respawn point transform to the given water fall position.
+    /// Supports points assigned directly in the inspector list, FixedRespawnPoint components in scene,
+    /// or children under a GameObject named 'FixedRespawnPoints'.
+    /// </summary>
+    public Transform GetClosestFixedRespawnPointTransform(Vector3 fallPosition)
+    {
+        // 1. Check inspector-assigned fixed respawn points list
+        if (fixedRespawnPoints != null && fixedRespawnPoints.Count > 0)
+        {
+            Transform best = null;
+            float minSqr = float.MaxValue;
+            foreach (Transform pt in fixedRespawnPoints)
+            {
+                if (pt == null) continue;
+                float sqr = (pt.position - fallPosition).sqrMagnitude;
+                if (sqr < minSqr)
+                {
+                    minSqr = sqr;
+                    best = pt;
+                }
+            }
+            if (best != null) return best;
+        }
+
+        // 2. Check scene for any FixedRespawnPoint components
+        FixedRespawnPoint[] sceneFixedPoints = FindObjectsByType<FixedRespawnPoint>(FindObjectsSortMode.None);
+        if (sceneFixedPoints != null && sceneFixedPoints.Length > 0)
+        {
+            Transform best = null;
+            float minSqr = float.MaxValue;
+            foreach (var sfp in sceneFixedPoints)
+            {
+                if (sfp == null) continue;
+                float sqr = (sfp.transform.position - fallPosition).sqrMagnitude;
+                if (sqr < minSqr)
+                {
+                    minSqr = sqr;
+                    best = sfp.transform;
+                }
+            }
+            if (best != null) return best;
+        }
+
+        // 3. Check for a parent GameObject named 'FixedRespawnPoints'
+        GameObject pointsContainer = GameObject.Find("FixedRespawnPoints");
+        if (pointsContainer != null && pointsContainer.transform.childCount > 0)
+        {
+            Transform best = null;
+            float minSqr = float.MaxValue;
+            for (int i = 0; i < pointsContainer.transform.childCount; i++)
+            {
+                Transform child = pointsContainer.transform.GetChild(i);
+                float sqr = (child.position - fallPosition).sqrMagnitude;
+                if (sqr < minSqr)
+                {
+                    minSqr = sqr;
+                    best = child;
+                }
+            }
+            if (best != null) return best;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Selects the Prototype Laboon path pair whose trajectory/start point is closest to the given fall position.
+    /// </summary>
+    public LaboonPathPair GetClosestLaboonPathPair(Vector3 referencePoint)
+    {
+        // Check for container GameObjects if inspector list is empty
+        if (prototypeLaboonPaths == null || prototypeLaboonPaths.Count == 0)
+        {
+            GameObject container = GameObject.Find("PairPoints") ?? GameObject.Find("PrototypeLaboonPaths");
+            if (container != null)
+            {
+                PopulatePrototypeLaboonPathsFromContainer(container.transform);
+            }
+        }
+
+        if (prototypeLaboonPaths == null || prototypeLaboonPaths.Count == 0)
+            return null;
+
+        LaboonPathPair bestPair = null;
+        float minSqrDist = float.MaxValue;
+
+        foreach (var pair in prototypeLaboonPaths)
+        {
+            if (pair == null || pair.startPoint == null || pair.endPoint == null)
+                continue;
+
+            Vector3 closestOnSegment = GetClosestPointOnSegment(referencePoint, pair.startPoint.position, pair.endPoint.position);
+            float sqrDist = (closestOnSegment - referencePoint).sqrMagnitude;
+
+            if (sqrDist < minSqrDist)
+            {
+                minSqrDist = sqrDist;
+                bestPair = pair;
+            }
+        }
+
+        return bestPair;
+    }
+
+    private Vector3 GetClosestPointOnSegment(Vector3 point, Vector3 segStart, Vector3 segEnd)
+    {
+        Vector3 segVector = segEnd - segStart;
+        float segLengthSqr = segVector.sqrMagnitude;
+        if (segLengthSqr < 0.0001f) return segStart;
+
+        float t = Vector3.Dot(point - segStart, segVector) / segLengthSqr;
+        t = Mathf.Clamp01(t);
+        return segStart + segVector * t;
+    }
+
+    private void PopulatePrototypeLaboonPathsFromContainer(Transform container)
+    {
+        if (container == null) return;
+        if (prototypeLaboonPaths == null) prototypeLaboonPaths = new System.Collections.Generic.List<LaboonPathPair>();
+        prototypeLaboonPaths.Clear();
+
+        for (int i = 0; i < container.childCount; i++)
+        {
+            Transform pathTr = container.GetChild(i);
+            Transform start = pathTr.Find("StartPoint") ?? pathTr.Find("Start");
+            Transform end = pathTr.Find("EndPoint") ?? pathTr.Find("End");
+
+            if (start != null && end != null)
+            {
+                prototypeLaboonPaths.Add(new LaboonPathPair
+                {
+                    pathName = pathTr.name,
+                    startPoint = start,
+                    endPoint = end
+                });
+            }
+        }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        // 1. Draw Fixed Respawn Points in Cyan
+        if (fixedRespawnPoints != null)
+        {
+            Gizmos.color = new Color(0.1f, 0.9f, 0.95f, 0.9f);
+            foreach (var pt in fixedRespawnPoints)
+            {
+                if (pt == null) continue;
+                Gizmos.DrawWireSphere(pt.position, 1.2f);
+                Gizmos.DrawRay(pt.position, Vector3.up * runnerWinSpawnHeight);
+            }
+        }
+
+        // 2. Draw Prototype Laboon Paths in Yellow/Green/Red
+        if (prototypeLaboonPaths != null)
+        {
+            foreach (var pair in prototypeLaboonPaths)
+            {
+                if (pair == null || pair.startPoint == null || pair.endPoint == null) continue;
+
+                Gizmos.color = new Color(0.2f, 1.0f, 0.3f, 0.9f);
+                Gizmos.DrawWireSphere(pair.startPoint.position, 1.5f);
+
+                Gizmos.color = new Color(1.0f, 0.3f, 0.3f, 0.9f);
+                Gizmos.DrawWireSphere(pair.endPoint.position, 1.5f);
+
+                Gizmos.color = Color.yellow;
+                float arc = pair.customArcHeight >= 0f ? pair.customArcHeight : prototypeLaboonArcHeight;
+                if (arc > 0.01f)
+                {
+                    Vector3 prev = pair.startPoint.position;
+                    for (int i = 1; i <= 20; i++)
+                    {
+                        float t = (float)i / 20;
+                        Vector3 curr = Vector3.Lerp(pair.startPoint.position, pair.endPoint.position, t);
+                        curr.y += Mathf.Sin(t * Mathf.PI) * arc;
+                        Gizmos.DrawLine(prev, curr);
+                        prev = curr;
+                    }
+                }
+                else
+                {
+                    Gizmos.DrawLine(pair.startPoint.position, pair.endPoint.position);
+                }
+            }
+        }
     }
 
     public Vector3 FindNearestSafeGround(Vector3 fallPosition)

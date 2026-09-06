@@ -1,6 +1,14 @@
 ﻿<Solution>
+  <Project Path="Digger.Core.Editor.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="Digger.Splines.csproj" />
+  <Project Path="Digger.Core.csproj" />
   <Project Path="sc.terrain.painter.editor.csproj" />
-  <Project Path="sc.terrain.painter.runtime.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="sc.terrain.painter.runtime.csproj" />
+  <Project Path="Digger.AdvancedOperations.Editor.csproj" />
+  <Project Path="Digger.Runtime.Editor.csproj" />
+  <Project Path="Digger.Runtime.csproj" />
+  <Project Path="Digger.Splines.Editor.csproj" />
+  <Project Path="Digger.AdvancedOperations.csproj" />
 </Solution>

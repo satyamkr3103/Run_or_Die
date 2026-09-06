@@ -23,7 +23,7 @@ public class GameTimer : NetworkBehaviour
             return;
 
         currentTime.Value = startingTime;
-        timerRunning = true;
+        timerRunning = GameManager.Instance != null && GameManager.Instance.IsPlaying();
     }
 
     private void Update()

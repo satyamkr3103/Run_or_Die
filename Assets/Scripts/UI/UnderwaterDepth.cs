@@ -1,46 +1,150 @@
 using UnityEngine;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine.Rendering;
 
 public class UnderwaterDepth : MonoBehaviour
 {
     [Header("Depth Parameters")]
     [SerializeField] private Transform mainCamera;
-    [SerializeField] private int depth = 0;
+    [SerializeField] private float depth = 0f;
 
-    [Header("Post Processing Volume")]
+    [Header("Post Processing Volumes (Weight Blend)")]
+    [Tooltip("Volume for normal above-water/surface visuals.")]
+    [SerializeField] private Volume surfaceVolume;
+    [Tooltip("Volume for underwater visuals.")]
+    [SerializeField] private Volume underwaterVolume;
+
+    [Header("Single Volume Profile Swap Mode (Optional Fallback)")]
     [SerializeField] private Volume postProcessingVolume;
-
-    [Header("Post Processing Profiles")]
     [SerializeField] private VolumeProfile surfacePostProcessing;
     [SerializeField] private VolumeProfile underwaterPostProcessing;
 
+    [Header("Transition Settings")]
+    [SerializeField] private float transitionSpeed = 5f;
+
+    private bool isUnderwater = false;
+
+    private void Awake()
+    {
+        FindCamera();
+        FindVolumes();
+    }
+
+    private void Start()
+    {
+        FindCamera();
+        FindVolumes();
+        UpdateState(true);
+    }
 
     private void Update()
     {
-
-        if (mainCamera.position.y < depth)
+        if (mainCamera == null)
         {
-            EnableEffects(true);
-        }
-        else
-        {
-            EnableEffects(false);
+            FindCamera();
+            if (mainCamera == null)
+                return;
         }
 
+        UpdateState(false);
     }
 
-    private void EnableEffects(bool active)
+    private void FindCamera()
     {
-        if (active)
+        if (mainCamera != null)
+            return;
+
+        if (Camera.main != null)
         {
-            postProcessingVolume.profile = underwaterPostProcessing;
+            mainCamera = Camera.main.transform;
         }
         else
         {
-            postProcessingVolume.profile = surfacePostProcessing;
+            Camera cam = FindFirstObjectByType<Camera>();
+            if (cam != null)
+            {
+                mainCamera = cam.transform;
+            }
         }
     }
 
+    private void FindVolumes()
+    {
+        if (surfaceVolume == null && underwaterVolume == null && postProcessingVolume == null)
+        {
+            Volume[] volumes = GetComponents<Volume>();
+            if (volumes.Length >= 2)
+            {
+                surfaceVolume = volumes[0];
+                underwaterVolume = volumes[1];
+            }
+            else if (volumes.Length == 1)
+            {
+                postProcessingVolume = volumes[0];
+            }
+        }
+    }
+
+    private void UpdateState(bool instant)
+    {
+        if (mainCamera == null)
+            return;
+
+        bool shouldBeUnderwater = mainCamera.position.y < depth;
+
+        // Mode 1: Dual Volume Weight Blend (Surface Volume & Underwater Volume)
+        if (surfaceVolume != null || underwaterVolume != null)
+        {
+            float targetUnderwater = shouldBeUnderwater ? 1f : 0f;
+            float targetSurface = shouldBeUnderwater ? 0f : 1f;
+
+            if (instant)
+            {
+                if (underwaterVolume != null) underwaterVolume.weight = targetUnderwater;
+                if (surfaceVolume != null) surfaceVolume.weight = targetSurface;
+            }
+            else
+            {
+                if (underwaterVolume != null)
+                {
+                    underwaterVolume.weight = Mathf.MoveTowards(
+                        underwaterVolume.weight,
+                        targetUnderwater,
+                        Time.deltaTime * transitionSpeed
+                    );
+                }
+
+                if (surfaceVolume != null)
+                {
+                    surfaceVolume.weight = Mathf.MoveTowards(
+                        surfaceVolume.weight,
+                        targetSurface,
+                        Time.deltaTime * transitionSpeed
+                    );
+                }
+            }
+        }
+
+        // Mode 2: Single Volume Profile Swap
+        if (postProcessingVolume != null)
+        {
+            if (isUnderwater != shouldBeUnderwater || instant)
+            {
+                isUnderwater = shouldBeUnderwater;
+                if (isUnderwater)
+                {
+                    if (underwaterPostProcessing != null)
+                    {
+                        postProcessingVolume.profile = underwaterPostProcessing;
+                    }
+                }
+                else
+                {
+                    if (surfacePostProcessing != null)
+                    {
+                        postProcessingVolume.profile = surfacePostProcessing;
+                    }
+                }
+            }
+        }
+    }
 }

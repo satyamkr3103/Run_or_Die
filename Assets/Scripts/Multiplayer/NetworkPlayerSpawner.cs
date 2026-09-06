@@ -47,6 +47,18 @@ public class NetworkPlayerSpawner : MonoBehaviour
 
         bool hostIsSaboteur = NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient;
 
+        if (GameManager.Instance != null)
+        {
+            if (GameManager.Instance.GetSoloTestMode() == GameManager.SoloTestMode.SoloSaboteur)
+            {
+                hostIsSaboteur = true;
+            }
+            else if (GameManager.Instance.GetSoloTestMode() == GameManager.SoloTestMode.SoloRunner)
+            {
+                hostIsSaboteur = false;
+            }
+        }
+
         if (clientId == NetworkManager.ServerClientId)
         {
             if (hostIsSaboteur)
