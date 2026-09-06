@@ -18,7 +18,7 @@ public static class NetworkSessionData
     public static NetworkRoleChoice SelectedRole = NetworkRoleChoice.None;
     public static NetworkConnectionMode ConnectionMode = NetworkConnectionMode.Host;
     public static string TargetRoomCode = "";
-    public static string TargetIp = "127.0.0.1";
+    public static string TargetIp = "";
     public static ushort TargetPort = 7777;
 
     public static void Reset()
@@ -26,7 +26,7 @@ public static class NetworkSessionData
         SelectedRole = NetworkRoleChoice.None;
         ConnectionMode = NetworkConnectionMode.Host;
         TargetRoomCode = "";
-        TargetIp = "127.0.0.1";
+        TargetIp = "";
         TargetPort = 7777;
     }
 }

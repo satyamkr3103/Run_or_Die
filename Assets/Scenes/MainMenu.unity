@@ -2100,7 +2100,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Main Menu
+  m_text: Back
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 752ccd3882b1e6d47a72d510f603fcf7, type: 2}
   m_sharedMaterial: {fileID: -3038814397710687029, guid: 752ccd3882b1e6d47a72d510f603fcf7, type: 2}
@@ -3485,7 +3485,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 21.1944, y: 153}
+  m_AnchoredPosition: {x: 21.1944, y: 158}
   m_SizeDelta: {x: 305.373, y: 70.1938}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1226110155
@@ -4428,7 +4428,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 3, y: 244}
+  m_AnchoredPosition: {x: 3, y: 245.3}
   m_SizeDelta: {x: 200, y: 91.1982}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1542361924
@@ -5919,7 +5919,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Main Menu
+  m_text: 'Back
+
+'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 752ccd3882b1e6d47a72d510f603fcf7, type: 2}
   m_sharedMaterial: {fileID: -3038814397710687029, guid: 752ccd3882b1e6d47a72d510f603fcf7, type: 2}

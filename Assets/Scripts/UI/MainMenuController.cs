@@ -169,8 +169,8 @@ public class MainMenuController : MonoBehaviour
     {
         NetworkSessionData.SelectedRole = NetworkRoleChoice.RunnerHost;
         NetworkSessionData.ConnectionMode = NetworkConnectionMode.Host;
-        NetworkSessionData.TargetRoomCode = NetworkTestUI.IpToRoomCode(NetworkTestUI.DetectLocalIPv4());
-        NetworkSessionData.TargetIp = "127.0.0.1";
+        NetworkSessionData.TargetRoomCode = "";
+        NetworkSessionData.TargetIp = "";
 
         SceneManager.LoadScene(gameplaySceneName);
     }
@@ -179,8 +179,8 @@ public class MainMenuController : MonoBehaviour
     {
         NetworkSessionData.SelectedRole = NetworkRoleChoice.SaboteurClient;
         NetworkSessionData.ConnectionMode = NetworkConnectionMode.Host;
-        NetworkSessionData.TargetRoomCode = NetworkTestUI.IpToRoomCode(NetworkTestUI.DetectLocalIPv4());
-        NetworkSessionData.TargetIp = "127.0.0.1";
+        NetworkSessionData.TargetRoomCode = "";
+        NetworkSessionData.TargetIp = "";
 
         SceneManager.LoadScene(gameplaySceneName);
     }
@@ -214,14 +214,7 @@ public class MainMenuController : MonoBehaviour
 
         if (string.IsNullOrEmpty(code))
         {
-            if (joinStatusText != null) joinStatusText.text = "Please enter a Room Code!";
-            return;
-        }
-
-        string targetIp = NetworkTestUI.RoomCodeToIp(code);
-        if (string.IsNullOrEmpty(targetIp))
-        {
-            if (joinStatusText != null) joinStatusText.text = "Invalid Room Code format!";
+            if (joinStatusText != null) joinStatusText.text = "Please enter a Join Code!";
             return;
         }
 
@@ -231,7 +224,7 @@ public class MainMenuController : MonoBehaviour
         NetworkSessionData.SelectedRole = NetworkRoleChoice.SaboteurClient;
         NetworkSessionData.ConnectionMode = NetworkConnectionMode.Client;
         NetworkSessionData.TargetRoomCode = code;
-        NetworkSessionData.TargetIp = targetIp;
+        NetworkSessionData.TargetIp = "";
 
         SceneManager.LoadScene(gameplaySceneName);
     }

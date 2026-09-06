@@ -154,6 +154,11 @@ public class GameManager : NetworkBehaviour
             NetworkManager.Singleton.OnClientDisconnectCallback += HandleClientDisconnected;
         }
 
+        if (RelayManager.Instance != null)
+        {
+            RelayManager.Instance.OnJoinCodeGenerated += OnRelayJoinCodeGenerated;
+        }
+
         if (IsServer)
         {
             if (soloTestMode != SoloTestMode.Disabled)
@@ -185,7 +190,17 @@ public class GameManager : NetworkBehaviour
             NetworkManager.Singleton.OnClientDisconnectCallback -= HandleClientDisconnected;
         }
 
+        if (RelayManager.Instance != null)
+        {
+            RelayManager.Instance.OnJoinCodeGenerated -= OnRelayJoinCodeGenerated;
+        }
+
         base.OnNetworkDespawn();
+    }
+
+    private void OnRelayJoinCodeGenerated(string joinCode)
+    {
+        UpdateRoomCodeDisplay();
     }
 
     private void HandleClientConnected(ulong clientId)
@@ -228,20 +243,28 @@ public class GameManager : NetworkBehaviour
     {
         if (roomCodeText != null)
         {
-            string localIp = NetworkTestUI.DetectLocalIPv4();
-            string code = NetworkTestUI.IpToRoomCode(localIp);
-            roomCodeText.text = code;
+            string code = RelayManager.Instance != null ? RelayManager.Instance.JoinCode : "";
+            roomCodeText.text = !string.IsNullOrEmpty(code) ? code : "Creating...";
         }
     }
 
     public void CopyRoomCode()
     {
-        string localIp = NetworkTestUI.DetectLocalIPv4();
-        string code = NetworkTestUI.IpToRoomCode(localIp);
-        GUIUtility.systemCopyBuffer = code;
-        if (waitingStatusText != null)
+        string code = RelayManager.Instance != null ? RelayManager.Instance.JoinCode : "";
+        if (!string.IsNullOrEmpty(code))
         {
-            waitingStatusText.text = $"<color=#00FF88>Copied Room Code ({code}) to clipboard!</color>";
+            GUIUtility.systemCopyBuffer = code;
+            if (waitingStatusText != null)
+            {
+                waitingStatusText.text = $"<color=#00FF88>Copied Join Code ({code}) to clipboard!</color>";
+            }
+        }
+        else
+        {
+            if (waitingStatusText != null)
+            {
+                waitingStatusText.text = "<color=#FFAA00>Join code not ready yet...</color>";
+            }
         }
     }
 
