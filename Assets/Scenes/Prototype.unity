@@ -199,10 +199,10 @@ MonoBehaviour:
     serializedVersion: 2
     rgba: 4294967295
   m_fontColor: {r: 1, g: 1, b: 1, a: 1}
-  m_enableVertexGradient: 1
+  m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
-    topLeft: {r: 0, g: 0, b: 0, a: 1}
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
     topRight: {r: 0, g: 0, b: 0, a: 1}
     bottomLeft: {r: 0.554717, g: 0.036632176, b: 0.036632176, a: 1}
     bottomRight: {r: 0.5396226, g: 0.027490165, b: 0.027490165, a: 1}
@@ -16934,6 +16934,43 @@ MonoBehaviour:
   isStatic: 1
   terrain: {fileID: 1717121644}
   digger: {fileID: 1885174617}
+--- !u!1 &758924497
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 758924498}
+  m_Layer: 5
+  m_Name: RecText
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &758924498
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 758924497}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1274424966}
+  - {fileID: 1867598834}
+  m_Father: {fileID: 1709580825}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &766577705
 GameObject:
   m_ObjectHideFlags: 16
@@ -17079,6 +17116,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22492598fb580a94fb3eec54d6d609db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SaboteurTargetSurface
+--- !u!114 &769542156
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 769542148}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec7acd6e7f1e7944a84021ee3a987d6b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GroundSurface
 --- !u!1 &773115943
 GameObject:
   m_ObjectHideFlags: 3
@@ -34991,12 +35040,12 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1274424963}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1709580825}
+  m_Father: {fileID: 758924498}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
@@ -44968,7 +45017,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SaboteurHUD
   energyBar: {fileID: 1262135056}
   energyText: {fileID: 4815261}
-  recIndicator: {fileID: 1867598831}
+  recIndicator: {fileID: 758924497}
   recIndicatorText: {fileID: 1274424964}
   findRunnerPrompt: {fileID: 212179062}
   findRunnerCooldownText: {fileID: 728614279}
@@ -45078,8 +45127,7 @@ RectTransform:
   - {fileID: 298995895}
   - {fileID: 1262135055}
   - {fileID: 262271642}
-  - {fileID: 1274424966}
-  - {fileID: 1867598834}
+  - {fileID: 758924498}
   - {fileID: 212179064}
   - {fileID: 728614281}
   - {fileID: 1153173502}
@@ -46848,7 +46896,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1772335422
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -49460,16 +49508,16 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1867598831}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1709580825}
+  m_Father: {fileID: 758924498}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 775.2, y: 466}
+  m_AnchoredPosition: {x: 775.19995, y: 466}
   m_SizeDelta: {x: 15, y: 15}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1874670275
@@ -57200,6 +57248,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2047211908633774819, guid: 649b8abefefcf7e43ba9482908478206, type: 3}
       insertIndex: -1
       addedObject: {fileID: 769542155}
+    - targetCorrespondingSourceObject: {fileID: 2047211908633774819, guid: 649b8abefefcf7e43ba9482908478206, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 769542156}
     - targetCorrespondingSourceObject: {fileID: 1955725794372208086, guid: 649b8abefefcf7e43ba9482908478206, type: 3}
       insertIndex: -1
       addedObject: {fileID: 333653165}

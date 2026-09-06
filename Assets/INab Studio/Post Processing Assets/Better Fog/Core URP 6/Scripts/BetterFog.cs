@@ -63,6 +63,43 @@ namespace INab.BetterFog.URP
             smssPass = new SMSSPass();
             customDepthPass = new CustomDepthPass();
             fogOffsetPass = new FogOffsetPass();
+
+            InitShaders();
+        }
+
+        private Shader GetShader(ref Shader cachedShader, string shaderName, string resourceMatName, string editorAssetPath)
+        {
+            if (cachedShader != null) return cachedShader;
+
+            cachedShader = Shader.Find(shaderName);
+            if (cachedShader != null) return cachedShader;
+
+            if (!string.IsNullOrEmpty(resourceMatName))
+            {
+                var mat = Resources.Load<Material>(resourceMatName);
+                if (mat != null && mat.shader != null)
+                {
+                    cachedShader = mat.shader;
+                    return cachedShader;
+                }
+            }
+
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(editorAssetPath))
+            {
+                cachedShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>(editorAssetPath);
+                if (cachedShader != null) return cachedShader;
+            }
+#endif
+            return cachedShader;
+        }
+
+        private void InitShaders()
+        {
+            GetShader(ref m_FogFactorShader, "Shader Graphs/FogFactor", "Shader Graphs_FogBlit", "Assets/INab Studio/Post Processing Assets/Better Fog/Core URP 6/Shaders/FogFactor.shadergraph");
+            GetShader(ref m_FogBlendShader, "Shader Graphs/FogBlend", "Shader Graphs_FinalBlit", "Assets/INab Studio/Post Processing Assets/Better Fog/Core URP 6/Shaders/FogBlend.shadergraph");
+            GetShader(ref m_SMSSShader, "Hidden/INabStudio/SSMS_URP", "Hidden_INabStudio_SSMS_URP", "Assets/INab Studio/Post Processing Assets/Better Fog/Core URP 6/Shaders/SSMS.shader");
+            GetShader(ref m_CustomDepthPassShader, "Shader Graphs/DepthBlit", "Shader Graphs_DepthBlit", "Assets/INab Studio/Post Processing Assets/Better Fog/Core URP 6/Shaders/DepthBlit.shadergraph");
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
@@ -84,10 +121,19 @@ namespace INab.BetterFog.URP
 
             // [Update 2.1] fixed memory leaks 
             // Create materials only once
-            if (m_FogFactorMaterial == null) m_FogFactorMaterial = CoreUtils.CreateEngineMaterial(Shader.Find("Shader Graphs/FogFactor"));
-            if (m_FogBlendMaterial == null) m_FogBlendMaterial = CoreUtils.CreateEngineMaterial(Shader.Find("Shader Graphs/FogBlend"));
-            if (m_SMSSMaterial == null) m_SMSSMaterial = CoreUtils.CreateEngineMaterial(Shader.Find("Hidden/INabStudio/SSMS_URP"));
-            if (m_CustomDepthPassMaterial == null) m_CustomDepthPassMaterial = CoreUtils.CreateEngineMaterial(Shader.Find("Shader Graphs/DepthBlit"));
+            InitShaders();
+
+            if (m_FogFactorMaterial == null && m_FogFactorShader != null)
+                m_FogFactorMaterial = CoreUtils.CreateEngineMaterial(m_FogFactorShader);
+            if (m_FogBlendMaterial == null && m_FogBlendShader != null)
+                m_FogBlendMaterial = CoreUtils.CreateEngineMaterial(m_FogBlendShader);
+            if (m_SMSSMaterial == null && m_SMSSShader != null)
+                m_SMSSMaterial = CoreUtils.CreateEngineMaterial(m_SMSSShader);
+            if (m_CustomDepthPassMaterial == null && m_CustomDepthPassShader != null)
+                m_CustomDepthPassMaterial = CoreUtils.CreateEngineMaterial(m_CustomDepthPassShader);
+
+            if (m_FogFactorMaterial == null || m_FogBlendMaterial == null)
+                return;
 
             // Get custom renderers
             if (renderingData.cameraData.cameraType == CameraType.Game)
@@ -113,19 +159,19 @@ namespace INab.BetterFog.URP
             smssPass.renderPassEvent = m_Settings.Event;
 
             temporaryBlitPass.Setup(m_UseSMSS);
-            if(m_Settings._UseCustomDepthTexture) customDepthPass.Setup(m_CustomDepthPassMaterial, m_DepthRenderers);
-            if(m_Settings._UseFogOffsetTexture) fogOffsetPass.Setup(m_FogOffsetRenderers);
+            if (m_Settings._UseCustomDepthTexture && m_CustomDepthPassMaterial != null) customDepthPass.Setup(m_CustomDepthPassMaterial, m_DepthRenderers);
+            if (m_Settings._UseFogOffsetTexture) fogOffsetPass.Setup(m_FogOffsetRenderers);
             fogFactorBlit.Setup(m_FogFactorMaterial);
 
             renderer.EnqueuePass(temporaryBlitPass);
-            if (m_Settings._UseCustomDepthTexture) renderer.EnqueuePass(customDepthPass);
+            if (m_Settings._UseCustomDepthTexture && m_CustomDepthPassMaterial != null) renderer.EnqueuePass(customDepthPass);
             if (m_Settings._UseFogOffsetTexture) renderer.EnqueuePass(fogOffsetPass);
             renderer.EnqueuePass(fogFactorBlit);
 
             fogBlendBlit.Setup(m_FogBlendMaterial, m_UseSMSS);
             renderer.EnqueuePass(fogBlendBlit);
 
-            if(m_UseSMSS)
+            if(m_UseSMSS && m_SMSSMaterial != null)
             {
                 var tw = renderingData.cameraData.cameraTargetDescriptor.width;
                 var th = renderingData.cameraData.cameraTargetDescriptor.height;
@@ -134,11 +180,7 @@ namespace INab.BetterFog.URP
                 tw /= 2;
                 th /= 2;
 
-                int SMSS_iterations = -1;
-                if (m_SMSSMaterial)
-                {
-                    SMSS_iterations = SSMSProperties(tw, th);
-                }
+                int SMSS_iterations = SSMSProperties(tw, th);
 
                 smssPass.Setup(m_SMSSMaterial, SMSS_iterations);
                 renderer.EnqueuePass(smssPass);
