@@ -91,21 +91,21 @@ public class LuffyGrapple : NetworkBehaviour
         new NetworkVariable<GrappleState>(
             GrappleState.Idle,
             NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
+            NetworkVariableWritePermission.Owner
         );
 
     private NetworkVariable<Vector3> networkTargetPosition =
         new NetworkVariable<Vector3>(
             Vector3.zero,
             NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
+            NetworkVariableWritePermission.Owner
         );
 
     private NetworkVariable<Vector3> networkSurfaceNormal =
         new NetworkVariable<Vector3>(
             Vector3.up,
             NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
+            NetworkVariableWritePermission.Owner
         );
 
     private GrappleState localState = GrappleState.Idle;
@@ -300,6 +300,26 @@ public class LuffyGrapple : NetworkBehaviour
         inputEnabled = false;
     }
 
+    private bool isGrappleBlocked = false;
+    public bool IsGrappleBlocked => isGrappleBlocked;
+
+    public void SetGrappleBlocked(bool blocked)
+    {
+        isGrappleBlocked = blocked;
+        if (blocked)
+        {
+            if (IsGrappling())
+            {
+                RequestCancelGrapple();
+            }
+
+            if (targetReticle != null)
+            {
+                targetReticle.Hide();
+            }
+        }
+    }
+
     public void SetRescueLock(bool locked)
     {
         if (locked)
@@ -348,6 +368,8 @@ public class LuffyGrapple : NetworkBehaviour
     {
         if (IsSpawned && !IsOwner) return;
 
+        if (isGrappleBlocked) return;
+
         if (WaterRescueManager.Instance != null && WaterRescueManager.Instance.IsRescueActive) return;
 
         if (runnerMovement != null && !runnerMovement.CanControl()) return;
@@ -389,6 +411,9 @@ public class LuffyGrapple : NetworkBehaviour
 
     private bool CanGrapple()
     {
+        if (isGrappleBlocked)
+            return false;
+
         if (localState != GrappleState.Idle)
             return false;
 
@@ -407,6 +432,8 @@ public class LuffyGrapple : NetworkBehaviour
         return true;
     }
 
+    private static readonly RaycastHit[] grappleHitBuffer = new RaycastHit[16];
+
     private bool FindGrappleTarget(out RaycastHit hitInfo, out Vector3 pullTargetPos)
     {
         hitInfo = default;
@@ -421,25 +448,25 @@ public class LuffyGrapple : NetworkBehaviour
         Vector3 camPos = cameraTransform.position;
         Vector3 camForward = cameraTransform.forward;
 
-        RaycastHit[] hits = Physics.RaycastAll(
+        int hitCount = Physics.RaycastNonAlloc(
             camPos,
             camForward,
+            grappleHitBuffer,
             maxDistance + 12f,
             Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore
         );
 
-        if (hits.Length == 0)
+        if (hitCount == 0)
             return false;
 
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
+        float closestDistance = float.MaxValue;
         RaycastHit validHit = default;
         bool foundValid = false;
 
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            RaycastHit h = hits[i];
+            RaycastHit h = grappleHitBuffer[i];
 
             if (IsMyCollider(h.collider)) continue;
             if (h.collider.isTrigger) continue;
@@ -448,9 +475,12 @@ public class LuffyGrapple : NetworkBehaviour
 
             if (h.collider.GetComponentInParent<GrappleableSurface>() == null) continue;
 
-            validHit = h;
-            foundValid = true;
-            break;
+            if (h.distance < closestDistance)
+            {
+                closestDistance = h.distance;
+                validHit = h;
+                foundValid = true;
+            }
         }
 
         if (!foundValid)
@@ -494,78 +524,29 @@ public class LuffyGrapple : NetworkBehaviour
 
         grappleHitPoint = hit.point;
         grappleSurfaceNormal = hit.normal;
+        grappleTarget = pullTarget;
 
-        if (IsSpawned)
+        if (IsSpawned && IsOwner)
         {
-            if (IsServer)
-            {
-                StartGrappleServer(pullTarget, hit.point, hit.normal);
-            }
-            else
-            {
-                RequestGrappleRpc(pullTarget, hit.point, hit.normal);
-            }
+            networkTargetPosition.Value = pullTarget;
+            networkSurfaceNormal.Value = hit.normal;
+            networkState.Value = GrappleState.Stretching;
         }
-        else
-        {
-            StartGrappleLocal(pullTarget, hit.point, hit.normal);
-        }
+
+        StartGrappleLocal(pullTarget, hit.point, hit.normal);
     }
 
     public void RequestCancelGrapple()
     {
-        if (IsSpawned)
-        {
-            if (IsServer)
-            {
-                CancelGrappleServer();
-            }
-            else
-            {
-                RequestCancelGrappleRpc();
-            }
-        }
-        else
-        {
-            CancelGrappleLocal();
-        }
-    }
-
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-    private void RequestGrappleRpc(Vector3 pullTarget, Vector3 hitPoint, Vector3 normal)
-    {
-        StartGrappleServer(pullTarget, hitPoint, normal);
-    }
-
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-    private void RequestCancelGrappleRpc()
-    {
-        CancelGrappleServer();
-    }
-
-    private void StartGrappleServer(Vector3 pullTarget, Vector3 hitPoint, Vector3 normal)
-    {
-        if (networkState.Value != GrappleState.Idle)
+        if (localState == GrappleState.Idle || localState == GrappleState.Cooldown)
             return;
 
-        float dist = Vector3.Distance(transform.position, pullTarget);
-        if (dist > maxDistance + 5f)
-            return;
-
-        networkTargetPosition.Value = pullTarget;
-        networkSurfaceNormal.Value = normal;
-        networkState.Value = GrappleState.Stretching;
-    }
-
-    private void CancelGrappleServer()
-    {
-        if (networkState.Value == GrappleState.Idle ||
-            networkState.Value == GrappleState.Cooldown)
+        if (IsSpawned && IsOwner)
         {
-            return;
+            networkState.Value = GrappleState.Retracting;
         }
 
-        networkState.Value = GrappleState.Retracting;
+        HandleStateTransition(localState, GrappleState.Retracting);
     }
 
     private void StartGrappleLocal(Vector3 pullTarget, Vector3 hitPoint, Vector3 normal)
@@ -579,7 +560,10 @@ public class LuffyGrapple : NetworkBehaviour
     private void OnNetworkStateChanged(
         GrappleState oldState, GrappleState newState)
     {
-        HandleStateTransition(oldState, newState);
+        if (!IsOwner)
+        {
+            HandleStateTransition(oldState, newState);
+        }
     }
 
     private void OnNetworkTargetChanged(
@@ -698,7 +682,7 @@ public class LuffyGrapple : NetworkBehaviour
     private void ApplyReleaseBoost()
     {
         if (rb == null) return;
-        if (IsSpawned && !IsOwner && !IsServer) return;
+        if (IsSpawned && !IsOwner) return;
 
         Vector3 toTarget = (grappleTarget - transform.position).normalized;
 
@@ -779,6 +763,12 @@ public class LuffyGrapple : NetworkBehaviour
     {
         if (targetReticle == null) return;
         if (IsSpawned && !IsOwner)
+        {
+            targetReticle.Hide();
+            return;
+        }
+
+        if (isGrappleBlocked)
         {
             targetReticle.Hide();
             return;
@@ -877,14 +867,12 @@ public class LuffyGrapple : NetworkBehaviour
         {
             handTarget.position = targetPoint;
 
-            if (IsSpawned)
+            if (IsSpawned && IsOwner)
             {
-                if (IsServer) networkState.Value = GrappleState.Attached;
+                networkState.Value = GrappleState.Attached;
             }
-            else
-            {
-                HandleStateTransition(localState, GrappleState.Attached);
-            }
+
+            HandleStateTransition(localState, GrappleState.Attached);
         }
     }
 
@@ -899,14 +887,12 @@ public class LuffyGrapple : NetworkBehaviour
 
         RotateTowardsGrappleTarget(20f);
 
-        if (IsSpawned)
+        if (IsSpawned && IsOwner)
         {
-            if (IsServer) networkState.Value = GrappleState.Pulling;
+            networkState.Value = GrappleState.Pulling;
         }
-        else
-        {
-            HandleStateTransition(localState, GrappleState.Pulling);
-        }
+
+        HandleStateTransition(localState, GrappleState.Pulling);
     }
 
     private void UpdatePullingVisual()
@@ -932,21 +918,19 @@ public class LuffyGrapple : NetworkBehaviour
 
         if (shouldRelease)
         {
-            if (IsSpawned)
+            if (IsSpawned && IsOwner)
             {
-                if (IsServer) networkState.Value = GrappleState.Retracting;
+                networkState.Value = GrappleState.Retracting;
             }
-            else
-            {
-                HandleStateTransition(localState, GrappleState.Retracting);
-            }
+
+            HandleStateTransition(localState, GrappleState.Retracting);
         }
     }
 
     private void UpdatePullingPhysics()
     {
         if (rb == null) return;
-        if (IsSpawned && !IsServer && !IsOwner) return;
+        if (IsSpawned && !IsOwner) return;
 
         if (!rb.isKinematic)
         {
@@ -989,7 +973,7 @@ public class LuffyGrapple : NetworkBehaviour
     private void RotateTowardsGrappleTarget(float turnSpeed)
     {
         if (rb == null) return;
-        if (IsSpawned && !IsOwner && !IsServer) return;
+        if (IsSpawned && !IsOwner) return;
 
         Vector3 lookDir = grappleTarget - transform.position;
         lookDir.y = 0f;
@@ -1057,14 +1041,12 @@ public class LuffyGrapple : NetworkBehaviour
             grappleVisual.HideLine();
         }
 
-        if (IsSpawned)
+        if (IsSpawned && IsOwner)
         {
-            if (IsServer) networkState.Value = GrappleState.Cooldown;
+            networkState.Value = GrappleState.Cooldown;
         }
-        else
-        {
-            HandleStateTransition(localState, GrappleState.Cooldown);
-        }
+
+        HandleStateTransition(localState, GrappleState.Cooldown);
     }
 
     private void UpdateCooldown()
@@ -1075,14 +1057,12 @@ public class LuffyGrapple : NetworkBehaviour
         {
             cooldownTimer = 0f;
 
-            if (IsSpawned)
+            if (IsSpawned && IsOwner)
             {
-                if (IsServer) networkState.Value = GrappleState.Idle;
+                networkState.Value = GrappleState.Idle;
             }
-            else
-            {
-                HandleStateTransition(localState, GrappleState.Idle);
-            }
+
+            HandleStateTransition(localState, GrappleState.Idle);
         }
     }
 

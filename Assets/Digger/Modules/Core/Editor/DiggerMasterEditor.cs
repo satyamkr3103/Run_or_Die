@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -822,7 +822,7 @@ namespace Digger.Modules.Core.Editor
                             "Ok");
                     }
 
-                    // ensure retro-compatibility before 4.0
+                    
                     if (ver < 40 || ver >= 10000 && ver < 10040) {
                         var diggerMaster = FindObjectOfType<DiggerMaster>();
                         if (diggerMaster) {
@@ -855,7 +855,7 @@ namespace Digger.Modules.Core.Editor
                 return null;
             }
 
-            // we loop but there should be only one item in the list
+            
             foreach (var guid in guids) {
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
                 var labels = AssetDatabase.GetLabels(asset);

@@ -1,5 +1,5 @@
-﻿// Procedural Terrain Painter by Staggart Creations http://staggart.xyz
-// Copyright protected under Unity Asset Store EULA
+
+
 
 using System;
 using System.Collections.Generic;
@@ -29,9 +29,9 @@ namespace sc.terrain.proceduralpainter
 
         public List<LayerSettings> layerSettings = new List<LayerSettings>();
 
-        /// <summary>
-        /// Repaints a terrain if its heightmap is modified. The SetAutoRepaint function must be used to set this up for the terrains. In the editor, the inspector automatically handles this
-        /// </summary>
+        
+        
+        
         [Tooltip("Automatically repaint the terrains if their heightmap is modified. Repaints when the left-mouse button is released")]
         public bool autoRepaint;
         public List<TerrainChangeListener> terrainListeners = new List<TerrainChangeListener>();
@@ -47,13 +47,13 @@ namespace sc.terrain.proceduralpainter
         #endif
         
         [SerializeField]
-        //Reference it once here, so it gets included in a build
+        
         private Shader filterShader;
         
         public delegate void TerrainRepaintEvent(Terrain terrain);
-        /// <summary>
-        /// Triggers whenever a terrain is repainted. Passes the context terrain as a parameter.
-        /// </summary>
+        
+        
+        
         public static event TerrainRepaintEvent OnTerrainRepaint;
 
         private void Reset()
@@ -71,12 +71,12 @@ namespace sc.terrain.proceduralpainter
             Dispose();
         }
 
-        /// <summary>
-        /// Applies the splatmapResolution value to all terrains. This must be called when changing the resolution before repainting a single terrain. Automatically done in the <see cref="RepaintAll"/> function
-        /// </summary>
+        
+        
+        
         public void ResizeSplatmaps()
         {
-            //Needs to happen before repainting, all terrains must have the same splatmap resolution. PaintContext throws warnings otherwise
+            
             
             foreach (Terrain terrain in terrains)
             {
@@ -102,10 +102,10 @@ namespace sc.terrain.proceduralpainter
             RecalculateBounds();
         }
 
-        /// <summary>
-        /// Repaints all the assigned terrains using the current configuration
-        /// </summary>
-        /// <param name="syncCPU">(Slow) Copy the internal splatmap render texture to the terrain's "Alphamaps" float arrays. Making it possible to use Terrain.TerrainData.GetAlphamaps()</param>
+        
+        
+        
+        
         public void RepaintAll(bool syncCPU = false)
         {
             if (layerSettings.Count == 0) return;
@@ -123,7 +123,7 @@ namespace sc.terrain.proceduralpainter
                 RepaintTerrain(terrain, syncCPU);
             }
             
-            //ApplyAllStamps();
+            
         }
 
         public void Dispose()
@@ -131,11 +131,11 @@ namespace sc.terrain.proceduralpainter
             ModifierStack.Dispose();
         }
 
-        /// <summary>
-        /// Repaints an individual terrain
-        /// </summary>
-        /// <param name="terrain"></param>
-        /// <param name="syncCPU">(Slow) Copy the internal splatmap render texture to the terrain's "Alphamaps" float arrays. Making it possible to use Terrain.TerrainData.GetAlphamaps()</param>
+        
+        
+        
+        
+        
         public void RepaintTerrain(Terrain terrain, bool syncCPU = false)
         {
             if (layerSettings.Count == 0 || terrain == null) return;
@@ -146,7 +146,7 @@ namespace sc.terrain.proceduralpainter
 
             ApplyStampsToTerrain(terrain);
             
-            //Regenerate basemap
+            
             terrain.terrainData.baseMapResolution = colorMapResolution;
             terrain.terrainData.SetBaseMapDirty();
 
@@ -169,7 +169,7 @@ namespace sc.terrain.proceduralpainter
             if (refreshVegetationOnPaint && manager)
             {
 #if UNITY_2019_1_OR_NEWER
-                //VS requires the CPU data
+                
                 terrain.terrainData.SyncTexture(TerrainData.AlphamapTextureName);
 #endif
                 foreach (AwesomeTechnologies.VegetationSystem.VegetationSystemPro sys in manager.VegetationSystemList)
@@ -197,10 +197,10 @@ namespace sc.terrain.proceduralpainter
             SetTerrainLayers();
         }
 
-        /// <summary>
-        /// Adds or removes the TerrainChangeListener component from all assigned terrains. If enabled, terrains will be repainted when their height is modified
-        /// </summary>
-        /// <param name="value"></param>
+        
+        
+        
+        
         public void SetAutoRepaint(bool value)
         {
             autoRepaint = value;
@@ -234,9 +234,9 @@ namespace sc.terrain.proceduralpainter
             terrainListeners.Clear();
         }
         
-        /// <summary>
-        /// Ensures that all configured layers are in fact assigned to the terrains. Also removed if they were.
-        /// </summary>
+        
+        
+        
         [ContextMenu("Set terrain layers")]
         public void SetTerrainLayers()
         {
@@ -253,10 +253,10 @@ namespace sc.terrain.proceduralpainter
             }
         }
 
-        /// <summary>
-        /// Copy the internal splatmap render texture to the terrain's "Alphamaps" float arrays. Making it possible to use (the slower) scipting operations such as Terrain.TerrainData.GetAlphamaps()
-        /// This also saves the data to disk
-        /// </summary>
+        
+        
+        
+        
         public void FinalizeChanges()
         {
             foreach (Terrain terrain in terrains)
@@ -276,7 +276,7 @@ namespace sc.terrain.proceduralpainter
         }
         
         #region Virtual
-        //Only should be called after the modifiers have been applied, otherwise it acts as a persistent brush
+        
         private void ApplyStampsToTerrain(Terrain terrain)
         {
             ApplyStamps(terrain);

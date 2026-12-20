@@ -24,13 +24,13 @@ namespace Digger.Modules.Core.Sources.NativeCollections
 
         public byte* AllocateBlock()
         {
-            // There can only ever be a single thread allocating an entry from the free list since it needs to
-            // access the content of the block (the next pointer) before doing the CAS.
-            // If there was no lock thread A could read the next pointer, thread B could quickly allocate
-            // the same block then free it with another next pointer before thread A performs the CAS which
-            // leads to an invalid free list potentially causing memory corruption.
-            // Having multiple threads freeing data concurrently to each other while another thread is allocating
-            // is no problems since there is only ever a single thread modifying global data in that case.
+            
+            
+            
+            
+            
+            
+            
             while (Interlocked.CompareExchange(ref allocLock, 1, 0) != 0) {
             }
 
@@ -83,7 +83,7 @@ namespace Digger.Modules.Core.Sources.NativeCollections
                 if (data.allocatedBlocks == 0) {
                     data.allocatedBlocks = data.MaxBlocks = 256;
                     data.allocLock = 0;
-                    // Allocate MaxBlocks items
+                    
                     byte* prev = null;
                     for (int i = 0; i < data.MaxBlocks; ++i) {
                         NativeQueueBlockHeader* block = (NativeQueueBlockHeader*) UnsafeUtility.Malloc(NativeQueueBlockPoolData.BlockSize, 16, Allocator.Persistent);

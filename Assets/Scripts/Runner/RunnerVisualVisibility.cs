@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
 
@@ -89,22 +90,36 @@ public class RunnerVisualVisibility : NetworkBehaviour
 
     public void SetMeshVisibility(bool isVisible)
     {
-        if (!IsLocalRunner()) return;
+
+        if (!IsLocalRunner())
+        {
+            EnsureAllRenderersVisible();
+            return;
+        }
 
         SetRenderer(runnerLocalRenderer, isVisible);
         if (additionalLocalRenderers != null)
         {
             foreach (var rend in additionalLocalRenderers)
+            {
                 SetRenderer(rend, isVisible);
+            }
         }
     }
 
     private bool IsLocalRunner()
     {
-        if (!IsSpawned)
-            return true;
+        if (IsSpawned)
+        {
+            return IsOwner;
+        }
 
-        return IsOwner;
+        if (NetworkSessionData.SelectedRole == NetworkRoleChoice.RunnerHost)
+            return true;
+        if (NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient)
+            return false;
+
+        return true;
     }
 
     public void ApplyVisibility()
@@ -113,6 +128,7 @@ public class RunnerVisualVisibility : NetworkBehaviour
 
         if (isLocal)
         {
+
             SetRenderer(saboteurViewRenderer, false);
             if (additionalSaboteurRenderers != null)
             {
@@ -130,33 +146,36 @@ public class RunnerVisualVisibility : NetworkBehaviour
         }
         else
         {
-            if (additionalLocalRenderers != null)
-            {
-                foreach (var rend in additionalLocalRenderers)
-                    SetRenderer(rend, false);
-            }
 
-            if (saboteurViewRenderer != null)
-            {
-                SetRenderer(runnerLocalRenderer, false);
-                SetRenderer(saboteurViewRenderer, true);
-            }
-            else
-            {
-                SetRenderer(runnerLocalRenderer, true);
-            }
+            EnsureAllRenderersVisible();
+        }
+    }
 
-            if (additionalSaboteurRenderers != null)
-            {
-                foreach (var rend in additionalSaboteurRenderers)
-                    SetRenderer(rend, true);
-            }
+    private void EnsureAllRenderersVisible()
+    {
+        SetRenderer(runnerLocalRenderer, true);
+
+        if (additionalLocalRenderers != null)
+        {
+            foreach (var rend in additionalLocalRenderers)
+                SetRenderer(rend, true);
+        }
+
+        if (saboteurViewRenderer != null)
+        {
+            SetRenderer(saboteurViewRenderer, true);
+        }
+
+        if (additionalSaboteurRenderers != null)
+        {
+            foreach (var rend in additionalSaboteurRenderers)
+                SetRenderer(rend, true);
         }
     }
 
     private void SetRenderer(Renderer rend, bool isVisible)
     {
-        if (rend != null)
+        if (rend != null && rend.enabled != isVisible)
         {
             rend.enabled = isVisible;
         }
@@ -170,6 +189,14 @@ public class RunnerVisualVisibility : NetworkBehaviour
             if (cubeTrans != null)
             {
                 runnerLocalRenderer = cubeTrans.GetComponent<Renderer>();
+            }
+            if (runnerLocalRenderer == null)
+            {
+                runnerLocalRenderer = GetComponentInChildren<SkinnedMeshRenderer>(true);
+            }
+            if (runnerLocalRenderer == null)
+            {
+                runnerLocalRenderer = GetComponentInChildren<MeshRenderer>(true);
             }
         }
 

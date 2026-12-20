@@ -21,7 +21,7 @@ public class MountainSpike : MonoBehaviour
     [SerializeField] private float triggerRadius = 2.2f;
 
     [Header("Timing")]
-    [SerializeField] private float warningDuration = 1.2f;
+    [SerializeField] private float warningDuration = 2.0f;
     [SerializeField] private float emergenceDuration = 0.25f;
     [SerializeField] private float activeDuration = 1.0f;
     [SerializeField] private float retractionDuration = 0.8f;
@@ -63,6 +63,11 @@ public class MountainSpike : MonoBehaviour
     public SpikeState CurrentState => currentState;
     public Vector3 SurfacePosition => surfacePosition;
     public float TriggerRadius => triggerRadius;
+    public float WarningDuration
+    {
+        get => warningDuration;
+        set => warningDuration = value;
+    }
 
     private void Awake()
     {
@@ -80,12 +85,6 @@ public class MountainSpike : MonoBehaviour
     private void Start()
     {
         UpdateMarkerVisibility();
-    }
-
-    private void Update()
-    {
-        UpdateMarkerVisibility();
-        UpdateMarkerBillboard();
     }
 
     private void SetupVisuals()
@@ -210,11 +209,11 @@ public class MountainSpike : MonoBehaviour
 
         if (unlitShader != null && markerRenderer != null)
         {
-            Material mat = new Material(unlitShader);
+            markerMaterialInstance = new Material(unlitShader);
             Color idleColor = new Color(0.1f, 0.8f, 1.0f, 0.85f);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", idleColor);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", idleColor);
-            markerRenderer.material = mat;
+            if (markerMaterialInstance.HasProperty("_BaseColor")) markerMaterialInstance.SetColor("_BaseColor", idleColor);
+            if (markerMaterialInstance.HasProperty("_Color")) markerMaterialInstance.SetColor("_Color", idleColor);
+            markerRenderer.material = markerMaterialInstance;
         }
 
         GameObject textObj = new GameObject("MarkerText");
@@ -233,10 +232,129 @@ public class MountainSpike : MonoBehaviour
         saboteurMarkerObj.SetActive(false);
     }
 
+    private SpikeState lastRenderedState = (SpikeState)(-1);
+    private int lastRenderedNumber = -1;
+    private Material markerMaterialInstance;
+    private float nextVisibilityCheckTime = 0f;
+
+    private static bool? cachedIsLocalSaboteur = null;
+    private static float lastRoleCheckTime = -10f;
+    private static Camera cachedBillboardCam = null;
+    private static float lastCamCheckTime = -10f;
+
+    private void Update()
+    {
+        if (Time.time >= nextVisibilityCheckTime)
+        {
+            nextVisibilityCheckTime = Time.time + 0.35f;
+            UpdateMarkerVisibility();
+        }
+
+        if (saboteurMarkerObj != null && saboteurMarkerObj.activeSelf)
+        {
+            UpdateMarkerBillboard();
+        }
+    }
+
+    public static bool CheckIsLocalSaboteur()
+    {
+        if (cachedIsLocalSaboteur.HasValue && Time.time - lastRoleCheckTime < 2.0f)
+        {
+            return cachedIsLocalSaboteur.Value;
+        }
+
+        if (Unity.Netcode.NetworkManager.Singleton != null &&
+            Unity.Netcode.NetworkManager.Singleton.LocalClient != null &&
+            Unity.Netcode.NetworkManager.Singleton.LocalClient.PlayerObject != null)
+        {
+            NetworkPlayerRole role = Unity.Netcode.NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<NetworkPlayerRole>();
+            if (role != null && role.Role.Value != PlayerRole.Unknown)
+            {
+                cachedIsLocalSaboteur = role.IsSaboteur();
+                lastRoleCheckTime = Time.time;
+                return cachedIsLocalSaboteur.Value;
+            }
+        }
+
+        if (NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient)
+        {
+            cachedIsLocalSaboteur = true;
+            lastRoleCheckTime = Time.time;
+            return true;
+        }
+
+        if (GameManager.Instance != null && GameManager.Instance.GetSoloTestMode() == GameManager.SoloTestMode.SoloSaboteur)
+        {
+            cachedIsLocalSaboteur = true;
+            lastRoleCheckTime = Time.time;
+            return true;
+        }
+
+        if (Time.time - lastRoleCheckTime > 0.4f)
+        {
+            lastRoleCheckTime = Time.time;
+            NetworkPlayerRole[] players = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
+            bool hasAssignedRoles = false;
+            foreach (NetworkPlayerRole player in players)
+            {
+                if (player != null && player.Role.Value != PlayerRole.Unknown)
+                {
+                    hasAssignedRoles = true;
+                    if (player.IsOwner && player.IsSaboteur())
+                    {
+                        cachedIsLocalSaboteur = true;
+                        return true;
+                    }
+                }
+            }
+
+            if (hasAssignedRoles)
+            {
+                cachedIsLocalSaboteur = false;
+            }
+        }
+
+        return cachedIsLocalSaboteur ?? false;
+    }
+
+    private static Camera GetActiveBillboardCamera()
+    {
+        if (cachedBillboardCam != null && cachedBillboardCam.gameObject.activeInHierarchy && cachedBillboardCam.enabled)
+        {
+            return cachedBillboardCam;
+        }
+
+        if (Time.time - lastCamCheckTime > 0.5f)
+        {
+            lastCamCheckTime = Time.time;
+            SaboteurCameraSwitcher switcher = FindFirstObjectByType<SaboteurCameraSwitcher>();
+            if (switcher != null && switcher.CurrentCamera != null)
+            {
+                cachedBillboardCam = switcher.CurrentCamera;
+                return cachedBillboardCam;
+            }
+
+            Camera mainCam = Camera.main;
+            if (mainCam != null && mainCam.enabled)
+            {
+                cachedBillboardCam = mainCam;
+                return cachedBillboardCam;
+            }
+        }
+
+        return cachedBillboardCam;
+    }
+
     private void UpdateMarkerText()
     {
         if (markerText == null)
             return;
+
+        if (currentState == lastRenderedState && spikeNumber == lastRenderedNumber)
+            return;
+
+        lastRenderedState = currentState;
+        lastRenderedNumber = spikeNumber;
 
         string stateStr = currentState switch
         {
@@ -250,22 +368,30 @@ public class MountainSpike : MonoBehaviour
 
         markerText.text = $"<b>#{spikeNumber}</b>\n<size=70%>{stateStr}</size>";
 
-        if (markerRenderer != null && markerRenderer.material != null)
+        if (markerRenderer != null)
         {
-            Color markerColor = currentState switch
+            if (markerMaterialInstance == null)
             {
-                SpikeState.Underground => new Color(0.1f, 0.8f, 1.0f, 0.85f),
-                SpikeState.Warning => new Color(1.0f, 0.6f, 0.0f, 0.95f),
-                SpikeState.Emerging => new Color(1.0f, 0.1f, 0.0f, 1.0f),
-                SpikeState.Active => new Color(1.0f, 0.0f, 0.0f, 1.0f),
-                SpikeState.Retracting => new Color(0.5f, 0.5f, 0.5f, 0.7f),
-                _ => Color.cyan
-            };
+                markerMaterialInstance = markerRenderer.material;
+            }
 
-            if (markerRenderer.material.HasProperty("_BaseColor"))
-                markerRenderer.material.SetColor("_BaseColor", markerColor);
-            if (markerRenderer.material.HasProperty("_Color"))
-                markerRenderer.material.SetColor("_Color", markerColor);
+            if (markerMaterialInstance != null)
+            {
+                Color markerColor = currentState switch
+                {
+                    SpikeState.Underground => new Color(0.1f, 0.8f, 1.0f, 0.85f),
+                    SpikeState.Warning => new Color(1.0f, 0.6f, 0.0f, 0.95f),
+                    SpikeState.Emerging => new Color(1.0f, 0.1f, 0.0f, 1.0f),
+                    SpikeState.Active => new Color(1.0f, 0.0f, 0.0f, 1.0f),
+                    SpikeState.Retracting => new Color(0.5f, 0.5f, 0.5f, 0.7f),
+                    _ => Color.cyan
+                };
+
+                if (markerMaterialInstance.HasProperty("_BaseColor"))
+                    markerMaterialInstance.SetColor("_BaseColor", markerColor);
+                if (markerMaterialInstance.HasProperty("_Color"))
+                    markerMaterialInstance.SetColor("_Color", markerColor);
+            }
         }
     }
 
@@ -274,7 +400,7 @@ public class MountainSpike : MonoBehaviour
         if (saboteurMarkerObj == null)
             return;
 
-        bool isSaboteur = IsLocalPlayerSaboteur();
+        bool isSaboteur = CheckIsLocalSaboteur();
         if (saboteurMarkerObj.activeSelf != isSaboteur)
         {
             saboteurMarkerObj.SetActive(isSaboteur);
@@ -286,28 +412,15 @@ public class MountainSpike : MonoBehaviour
         if (saboteurMarkerObj == null || !saboteurMarkerObj.activeSelf)
             return;
 
-        Camera cam = Camera.main;
-        if (cam == null)
-        {
-            SaboteurCameraSwitcher switcher = FindFirstObjectByType<SaboteurCameraSwitcher>();
-            if (switcher != null) cam = switcher.CurrentCamera;
-        }
-
+        Camera cam = GetActiveBillboardCamera();
         if (cam != null)
         {
-            saboteurMarkerObj.transform.rotation = Quaternion.LookRotation(saboteurMarkerObj.transform.position - cam.transform.position);
+            Vector3 toCamera = saboteurMarkerObj.transform.position - cam.transform.position;
+            if (toCamera.sqrMagnitude > 0.001f)
+            {
+                saboteurMarkerObj.transform.rotation = Quaternion.LookRotation(toCamera);
+            }
         }
-    }
-
-    private bool IsLocalPlayerSaboteur()
-    {
-        NetworkPlayerRole[] players = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
-        foreach (NetworkPlayerRole player in players)
-        {
-            if (player.IsOwner && player.IsSaboteur())
-                return true;
-        }
-        return false;
     }
 
     private void SetSpikeToUnderground()
@@ -420,6 +533,19 @@ public class MountainSpike : MonoBehaviour
             yield return null;
         }
 
+        if (isServer && !hasDealtDamageInCycle && SeagullDeliveryManager.Instance != null)
+        {
+            NetworkPlayerRole runner = SeagullDeliveryManager.Instance.GetRunnerPlayer();
+            if (runner != null)
+            {
+                float dist = Vector3.Distance(surfacePosition, runner.transform.position);
+                if (dist <= 9.0f)
+                {
+                    SeagullDeliveryManager.Instance.RegisterSpikeDodge(surfacePosition);
+                }
+            }
+        }
+
         SetSpikeToUnderground();
         activeSpikeRoutine = null;
     }
@@ -441,6 +567,10 @@ public class MountainSpike : MonoBehaviour
             {
                 health.TakeDamage(damage);
                 hasDealtDamageInCycle = true;
+                if (MatchScoreManager.Instance != null)
+                {
+                    MatchScoreManager.Instance.RegisterSpikeHit();
+                }
                 break;
             }
         }

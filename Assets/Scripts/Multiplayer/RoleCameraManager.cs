@@ -108,7 +108,7 @@ public class RoleCameraManager : NetworkBehaviour
         else if (isSaboteur)
         {
             Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = false;
+            Cursor.visible = true;
         }
 
         AudioListenerManager.Instance.SetRole(role);

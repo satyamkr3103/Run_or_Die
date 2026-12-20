@@ -24,6 +24,13 @@ public class FinishZone : NetworkBehaviour
 
         finishTriggered = true;
 
+        if (MatchScoreManager.Instance != null)
+        {
+            GameTimer timer = FindFirstObjectByType<GameTimer>();
+            float finishTime = timer != null ? 180f - timer.GetRemainingTime() : 0f;
+            MatchScoreManager.Instance.RegisterRunnerFinished(finishTime);
+        }
+
         if (GameManager.Instance != null)
         {
             GameManager.Instance.RunnerWins();

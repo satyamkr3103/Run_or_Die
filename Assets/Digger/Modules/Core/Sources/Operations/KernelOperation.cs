@@ -86,7 +86,7 @@ namespace Digger.Modules.Core.Sources.Operations
 
         public void Complete(VoxelKernelModificationJob job, VoxelChunk chunk)
         {
-            // Wait for the job to complete
+            
             job.DisposeNeighbors();
             job.Voxels.Dispose();
 

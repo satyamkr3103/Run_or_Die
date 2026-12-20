@@ -40,6 +40,12 @@ public class PlayerHealth : NetworkBehaviour
         base.OnNetworkDespawn();
     }
 
+    public event System.Action OnDamaged;
+    public event System.Action<float> OnHealed;
+    public event System.Action OnDied;
+
+    public bool IsDead => isDead || currentHealth.Value <= 0f;
+
     private void OnHealthChanged(
         float oldHealth,
         float newHealth)
@@ -47,6 +53,11 @@ public class PlayerHealth : NetworkBehaviour
         if (newHealth < oldHealth && newHealth > 0f)
         {
             GameAudio.PlayDamage(transform.position);
+            OnDamaged?.Invoke();
+        }
+        else if (newHealth > oldHealth && oldHealth > 0f)
+        {
+            OnHealed?.Invoke(newHealth - oldHealth);
         }
 
         if (newHealth <= 0f && !isDead)
@@ -98,7 +109,24 @@ public class PlayerHealth : NetworkBehaviour
             );
     }
 
-    public event System.Action OnDied;
+    public void Heal(float amount)
+    {
+        if (isDead || amount <= 0f)
+            return;
+
+        if (IsServer)
+        {
+            ApplyHeal(amount);
+        }
+    }
+
+    private void ApplyHeal(float amount)
+    {
+        if (!IsServer || isDead || amount <= 0f)
+            return;
+
+        currentHealth.Value = Mathf.Min(currentHealth.Value + amount, maxHealth);
+    }
 
     private void Die()
     {

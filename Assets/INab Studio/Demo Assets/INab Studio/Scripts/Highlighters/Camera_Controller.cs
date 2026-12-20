@@ -1,21 +1,21 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections;
 
 namespace Highlighters
 {
     public class Camera_Controller : MonoBehaviour
     {
-        public float Normal_Speed = 25.0f; //Normal movement speed
+        public float Normal_Speed = 25.0f; 
 
-        public float Shift_Speed = 54.0f; //multiplies movement speed by how long shift is held down.
+        public float Shift_Speed = 54.0f; 
 
-        public float Speed_Cap = 54.0f; //Max cap for speed when shift is held down
+        public float Speed_Cap = 54.0f; 
 
-        public float Camera_Sensitivity = 0.6f; //How sensitive it with mouse
+        public float Camera_Sensitivity = 0.6f; 
 
-        private Vector3 Mouse_Location = new Vector3(255, 255, 255); //Mouse location on screen during play (Set to near the middle of the screen)
+        private Vector3 Mouse_Location = new Vector3(255, 255, 255); 
 
-        private float Total_Speed = 1.0f; //Total speed variable for shift
+        private float Total_Speed = 1.0f; 
 
         public bool freeze = false;
         public bool freezeMouse = true;
@@ -36,7 +36,7 @@ namespace Highlighters
             if (!freezeMouse)
             {
 
-                //Camera angles based on mouse position
+                
                 Mouse_Location = Input.mousePosition - Mouse_Location;
 
                 Mouse_Location = new Vector3(-Mouse_Location.y * Camera_Sensitivity, Mouse_Location.x * Camera_Sensitivity, 0);
@@ -53,7 +53,7 @@ namespace Highlighters
 
 
 
-            //Keyboard controls
+            
 
             Vector3 Cam = GetBaseInput();
             if (Input.GetKey(KeyCode.LeftShift))
@@ -92,7 +92,7 @@ namespace Highlighters
             {
 
 
-                //If the player wants to move on X and Z axis only by pressing space (good for re-adjusting angle shots)
+                
                 transform.Translate(Cam);
                 newPosition.x = transform.position.x;
                 newPosition.z = transform.position.z;
@@ -118,9 +118,9 @@ namespace Highlighters
 
             Vector3 Camera_Velocity = new Vector3();
 
-            float HorizontalInput = Input.GetAxis("Horizontal"); //Input for horizontal movement
+            float HorizontalInput = Input.GetAxis("Horizontal"); 
 
-            float VerticalInput = Input.GetAxis("Vertical"); //Input for Vertical movement
+            float VerticalInput = Input.GetAxis("Vertical"); 
 
 
 

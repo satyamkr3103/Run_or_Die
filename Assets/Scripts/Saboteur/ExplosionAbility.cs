@@ -15,7 +15,7 @@ public class ExplosionAbility : NetworkBehaviour
     [SerializeField] private float knockbackDuration = 0.5f;
 
     [Header("Warning")]
-    [SerializeField] private float warningDuration = 2f;
+    [SerializeField] private float warningDuration = 0.8f;
     [SerializeField] private GameObject warningPrefab;
 
     [Header("Energy")]
@@ -24,7 +24,17 @@ public class ExplosionAbility : NetworkBehaviour
     [Header("References")]
     [SerializeField] private SaboteurEnergy energy;
 
-    private bool explosionInProgress;
+    public float EnergyCost => energyCost;
+
+    private int activeExplosionCount = 0;
+
+    private void Awake()
+    {
+        if (energy == null)
+        {
+            energy = GetComponent<SaboteurEnergy>() ?? GetComponentInParent<SaboteurEnergy>();
+        }
+    }
 
     public void Activate(Vector3 position)
     {
@@ -61,9 +71,23 @@ public class ExplosionAbility : NetworkBehaviour
 
     private void StartExplosion(Vector3 position)
     {
-        if (!IsServer ||
-            explosionInProgress ||
-            energy == null)
+        if (!IsServer)
+        {
+            return;
+        }
+
+        if (energy == null)
+        {
+            energy = GetComponent<SaboteurEnergy>() ?? GetComponentInParent<SaboteurEnergy>();
+        }
+
+        if (energy == null)
+        {
+            return;
+        }
+
+        SaboteurAbilityRestriction restriction = GetComponent<SaboteurAbilityRestriction>();
+        if (restriction != null && restriction.IsTargetInsideDenialRadius(position))
         {
             return;
         }
@@ -76,7 +100,7 @@ public class ExplosionAbility : NetworkBehaviour
 
     private IEnumerator ExplosionSequence(Vector3 position)
     {
-        explosionInProgress = true;
+        activeExplosionCount++;
 
         ShowWarningRpc(position);
 
@@ -85,13 +109,13 @@ public class ExplosionAbility : NetworkBehaviour
         if (GameManager.Instance != null &&
             !GameManager.Instance.IsPlaying())
         {
-            explosionInProgress = false;
+            activeExplosionCount = Mathf.Max(0, activeExplosionCount - 1);
             yield break;
         }
 
         Explode(position);
 
-        explosionInProgress = false;
+        activeExplosionCount = Mathf.Max(0, activeExplosionCount - 1);
     }
 
     [Rpc(SendTo.Everyone)]
@@ -102,7 +126,7 @@ public class ExplosionAbility : NetworkBehaviour
 
         GameObject warning = Instantiate(
             warningPrefab,
-            position,
+            position + Vector3.up * 0.08f,
             Quaternion.identity
         );
 
@@ -122,16 +146,11 @@ public class ExplosionAbility : NetworkBehaviour
                 explosionRadius
             );
 
+        bool runnerHit = false;
+        bool runnerInThreatProximity = false;
+
         foreach (Collider objectHit in objectsHit)
         {
-            DestroyableObject destroyable =
-                objectHit.GetComponentInParent<DestroyableObject>();
-
-            if (destroyable != null)
-            {
-                destroyable.DestroyObject();
-            }
-
             PlayerHealth playerHealth =
                 objectHit.GetComponentInParent<PlayerHealth>();
 
@@ -142,9 +161,19 @@ public class ExplosionAbility : NetworkBehaviour
                 objectHit.GetComponentInParent<RunnerShield>();
 
             if (shield != null && shield.IsShieldActive())
-                continue;
+            {
 
+                runnerInThreatProximity = true;
+                continue;
+            }
+
+            runnerHit = true;
             playerHealth.TakeDamage(runnerDamage);
+
+            if (MatchScoreManager.Instance != null)
+            {
+                MatchScoreManager.Instance.RegisterBombHit();
+            }
 
             NetworkObject netObj =
                 objectHit.GetComponentInParent<NetworkObject>();
@@ -177,6 +206,19 @@ public class ExplosionAbility : NetworkBehaviour
                 force,
                 knockbackDuration
             );
+        }
+
+        if (!runnerHit && SeagullDeliveryManager.Instance != null)
+        {
+            NetworkPlayerRole runner = SeagullDeliveryManager.Instance.GetRunnerPlayer();
+            if (runner != null)
+            {
+                float dist = Vector3.Distance(position, runner.transform.position);
+                if (dist <= explosionRadius * 1.6f || runnerInThreatProximity)
+                {
+                    SeagullDeliveryManager.Instance.RegisterExplosionDodge(position);
+                }
+            }
         }
     }
 

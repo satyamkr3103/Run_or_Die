@@ -115,9 +115,6 @@ public class UnderwaterVisualController : MonoBehaviour
     [Tooltip("Emission rate multiplier for continuous drowning bubbles.")]
     [SerializeField] private float drowningRateMultiplier = 1.0f;
 
-    // [Tooltip("Size scale for bubble particles.")]
-    // [SerializeField] private float bubbleSizeScale = 1.0f;
-
     [Tooltip("Minimum time between struggle bubble bursts to prevent particle overload on rapid X mashing.")]
     [SerializeField] private float struggleBurstThrottleInterval = 0.09f;
 
@@ -155,7 +152,6 @@ public class UnderwaterVisualController : MonoBehaviour
     [Header("Volume Reference")]
     [SerializeField] private Volume underwaterVolume;
 
-    // Cached original scene settings for safe restoration
     private bool cachedOriginalSettings = false;
     private Material origSkyboxMaterial;
     private bool origFogEnabled;
@@ -172,7 +168,6 @@ public class UnderwaterVisualController : MonoBehaviour
     private Color origAmbientLight;
     private float origAmbientIntensity;
 
-    // Runtime components
     private Material runtimeUnderwaterSkyboxMat;
     private ColorAdjustments runtimeColorAdjustments;
     private Material runtimeCausticsMat;
@@ -201,14 +196,13 @@ public class UnderwaterVisualController : MonoBehaviour
 
     private void Start()
     {
-        // Subscribe to WaterRescueManager events if present in scene
+
         if (WaterRescueManager.Instance != null)
         {
             WaterRescueManager.Instance.OnRescueStateChanged += HandleRescueStateChanged;
             WaterRescueManager.Instance.OnDrowningVignetteProgressChanged += HandleVignetteProgressChanged;
         }
 
-        // Ensure initially in normal state with 0 underwater weight
         ApplyPresentationWeight(0f);
     }
 
@@ -222,7 +216,6 @@ public class UnderwaterVisualController : MonoBehaviour
 
         RestoreOriginalEnvironmentSettings();
 
-        // Clean up runtime material instances
         if (runtimeUnderwaterSkyboxMat != null) Destroy(runtimeUnderwaterSkyboxMat);
         if (runtimeCausticsMat != null) Destroy(runtimeCausticsMat);
         if (runtimeLightRaysMat != null) Destroy(runtimeLightRaysMat);
@@ -292,9 +285,6 @@ public class UnderwaterVisualController : MonoBehaviour
 
     #region Public API
 
-    /// <summary>
-    /// Smoothly transitions the environment into the underwater state.
-    /// </summary>
     public void EnterUnderwater()
     {
         if (origSkyboxMaterial == null && RenderSettings.skybox != null && RenderSettings.skybox != runtimeUnderwaterSkyboxMat)
@@ -336,10 +326,6 @@ public class UnderwaterVisualController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Scales visual tension during the rescue contest (distortion, bubbles, struggle responsiveness).
-    /// </summary>
-    /// <param name="intensity">0.0 (normal) to 1.0 (maximum tension)</param>
     public void SetContestIntensity(float intensity)
     {
         currentContestIntensity = Mathf.Clamp01(intensity);
@@ -359,9 +345,6 @@ public class UnderwaterVisualController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Spawns a large, multi-stage water entry splash and bubble burst.
-    /// </summary>
     public void PlayWaterEntryBurst(Vector3 position)
     {
         if (entryBubbleBurstSystem != null)
@@ -372,9 +355,6 @@ public class UnderwaterVisualController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Spawns continuous bubbles around Luffy during the drowning sequence.
-    /// </summary>
     public void PlayDrowningBubbles(Vector3 position)
     {
         if (drowningBubblesSystem != null)
@@ -387,9 +367,6 @@ public class UnderwaterVisualController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Spawns a rapid micro-burst of struggle bubbles when Luffy taps [X]. Throttled to prevent particle flooding.
-    /// </summary>
     public void TriggerStruggleBurst(Vector3 position)
     {
         if (Time.time - lastStruggleBurstTime < struggleBurstThrottleInterval)
@@ -403,21 +380,16 @@ public class UnderwaterVisualController : MonoBehaviour
             struggleBubblesSystem.Emit(Random.Range(6, 12));
         }
 
-        // Brief subtle distortion ripple on struggle
         if (runtimeDistortionMat != null)
         {
             StartCoroutine(StruggleDistortionPulse());
         }
     }
 
-    /// <summary>
-    /// Prepares the underwater scene for Laboon's rescue breach (clearing distant fog, boosting light rays).
-    /// </summary>
     public void PrepareForLaboon()
     {
         currentState = VisualState.LaboonRescue;
 
-        // Push fog distance significantly further out so Laboon is clearly visible in the distant background
         if (enableUnderwaterFog)
         {
             RenderSettings.fogEndDistance = Mathf.Max(fogEndDistance * 3.5f, 150f);
@@ -434,18 +406,12 @@ public class UnderwaterVisualController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Smoothly transitions all underwater visual effects back to the normal island environment.
-    /// </summary>
     public void ExitUnderwater()
     {
         currentState = VisualState.ExitSkyLaunch;
         StartTransitionTo(0.0f, transitionDuration);
     }
 
-    /// <summary>
-    /// Sets the master underwater intensity multiplier.
-    /// </summary>
     public void SetGlobalIntensity(float intensity)
     {
         globalIntensity = Mathf.Clamp01(intensity);
@@ -570,7 +536,6 @@ public class UnderwaterVisualController : MonoBehaviour
     {
         float effectiveWeight = weight * globalIntensity;
 
-        // 1. Color Grading via URP Volume or ColorAdjustments
         if (underwaterVolume != null)
         {
             underwaterVolume.weight = effectiveWeight;
@@ -584,7 +549,6 @@ public class UnderwaterVisualController : MonoBehaviour
             runtimeColorAdjustments.colorFilter.value = Color.Lerp(Color.white, underwaterColor, effectiveWeight);
         }
 
-        // 2. Underwater Fog
         if (enableUnderwaterFog && cachedOriginalSettings)
         {
             if (effectiveWeight > 0.01f)
@@ -614,7 +578,6 @@ public class UnderwaterVisualController : MonoBehaviour
             }
         }
 
-        // 3. Ambient Lighting Tint
         if (cachedOriginalSettings)
         {
             Color targetEquator = new Color(0.04f, 0.18f, 0.28f);
@@ -624,7 +587,6 @@ public class UnderwaterVisualController : MonoBehaviour
             RenderSettings.ambientIntensity = Mathf.Lerp(origAmbientIntensity, 0.85f, effectiveWeight);
         }
 
-        // 4. Caustics & Light Rays Materials
         if (runtimeCausticsMat != null)
         {
             runtimeCausticsMat.SetFloat("_Intensity", causticsIntensity * effectiveWeight);
@@ -635,19 +597,16 @@ public class UnderwaterVisualController : MonoBehaviour
             runtimeLightRaysMat.SetFloat("_Intensity", lightRayIntensity * effectiveWeight);
         }
 
-        // 5. Distortion Overlay
         if (runtimeDistortionMat != null)
         {
             runtimeDistortionMat.SetFloat("_DistortionStrength", distortionStrength * effectiveWeight);
         }
 
-        // 6. Surface Opacity
         if (runtimeSurfaceMat != null)
         {
             runtimeSurfaceMat.SetFloat("_Alpha", 0.65f * effectiveWeight);
         }
 
-        // 7. Skybox Switching (Blue ocean skybox when underwater, prototype skybox when restored)
         if (runtimeUnderwaterSkyboxMat != null)
         {
             if (effectiveWeight > 0.05f)
@@ -697,25 +656,19 @@ public class UnderwaterVisualController : MonoBehaviour
 
     private void InitializeComponentsAndProceduralFallbacks()
     {
-        // 1. URP Volume & ColorAdjustments Setup
+
         SetupUnderwaterVolume();
 
-        // 2. Underwater Skybox Setup
         SetupUnderwaterSkybox();
 
-        // 3. Light Rays Setup
         SetupLightRays();
 
-        // 4. Caustics Setup
         SetupCaustics();
 
-        // 5. Bubbles & Particle Systems Setup
         SetupBubbleSystems();
 
-        // 6. Distortion Overlay Setup
         SetupDistortionOverlay();
 
-        // 7. Water Surface Setup
         SetupWaterSurface();
     }
 
@@ -899,7 +852,6 @@ public class UnderwaterVisualController : MonoBehaviour
     {
         Material bubbleMat = CreateProceduralBubbleMaterial();
 
-        // 1. Entry Bubble Burst
         if (entryBubbleBurstSystem == null)
         {
             Transform entryTr = transform.Find("EntryBubbleBurst");
@@ -944,7 +896,6 @@ public class UnderwaterVisualController : MonoBehaviour
             psRenderer.material = bubbleMat;
         }
 
-        // 2. Drowning Bubbles (Continuous)
         if (drowningBubblesSystem == null)
         {
             Transform drownTr = transform.Find("DrowningBubbles");
@@ -989,7 +940,6 @@ public class UnderwaterVisualController : MonoBehaviour
             psRenderer.material = bubbleMat;
         }
 
-        // 3. Struggle Bubbles (On Tap Burst)
         if (struggleBubblesSystem == null)
         {
             Transform struggleTr = transform.Find("StruggleBubbles");
@@ -1029,7 +979,6 @@ public class UnderwaterVisualController : MonoBehaviour
             psRenderer.material = bubbleMat;
         }
 
-        // 4. Ambient Marine Snow / Micro Particles
         if (ambientParticlesSystem == null)
         {
             Transform ambientTr = transform.Find("AmbientParticles");
@@ -1078,8 +1027,8 @@ public class UnderwaterVisualController : MonoBehaviour
 
     private Material CreateProceduralBubbleMaterial()
     {
-        Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? 
-                               Shader.Find("Particles/Standard Unlit") ?? 
+        Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ??
+                               Shader.Find("Particles/Standard Unlit") ??
                                Shader.Find("Sprites/Default");
 
         Material mat = new Material(particleShader);
@@ -1087,7 +1036,6 @@ public class UnderwaterVisualController : MonoBehaviour
         mat.SetColor("_Color", new Color(0.85f, 0.95f, 1.0f, 0.75f));
         mat.SetColor("_BaseColor", new Color(0.85f, 0.95f, 1.0f, 0.75f));
 
-        // Generate soft circle texture
         Texture2D circleTex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
         Color[] pixels = new Color[64 * 64];
         Vector2 center = new Vector2(31.5f, 31.5f);
@@ -1097,7 +1045,7 @@ public class UnderwaterVisualController : MonoBehaviour
             for (int x = 0; x < 64; x++)
             {
                 float dist = Vector2.Distance(new Vector2(x, y), center) / 31.5f;
-                // Soft glowing sphere with bright rim
+
                 float alpha = Mathf.Clamp01(1f - dist);
                 alpha = Mathf.SmoothStep(0f, 1f, alpha);
 
@@ -1141,7 +1089,7 @@ public class UnderwaterVisualController : MonoBehaviour
 
         if (distortionOverlayObject == null)
         {
-            // Create a small quad child on WaterRescueCamera or in scene for screen refraction
+
             GameObject distQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             distQuad.name = "DistortionOverlay";
             distQuad.transform.SetParent(transform, false);
@@ -1168,7 +1116,7 @@ public class UnderwaterVisualController : MonoBehaviour
     {
         if (waterSurfaceRenderer == null)
         {
-            // Find existing "Plane (1)" or water plane in scene
+
             GameObject plane1 = GameObject.Find("Plane (1)");
             if (plane1 != null)
             {
@@ -1234,7 +1182,7 @@ public class UnderwaterVisualController : MonoBehaviour
 
             if (activeRescueCam != null)
             {
-                // Align ambient particles & distortion quad with the active rescue camera
+
                 if (ambientParticlesSystem != null)
                 {
                     ambientParticlesSystem.transform.position = activeRescueCam.transform.position + activeRescueCam.transform.forward * 4f;
@@ -1247,7 +1195,6 @@ public class UnderwaterVisualController : MonoBehaviour
                 }
             }
 
-            // Keep drowning bubbles positioned on Luffy
             Transform runner = FindRunnerTransform();
             if (runner != null)
             {

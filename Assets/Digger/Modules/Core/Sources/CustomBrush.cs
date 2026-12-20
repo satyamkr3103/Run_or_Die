@@ -88,10 +88,10 @@ namespace Digger.Modules.Core.Sources
                 Voxels = voxels
             };
 
-            // Schedule the job
+            
             var handle = customBrushJob.Schedule(voxels.Length, 64);
 
-            // Wait for the job to complete
+            
             handle.Complete();
             inputVoxels = voxels.ToArray();
             voxels.Dispose();

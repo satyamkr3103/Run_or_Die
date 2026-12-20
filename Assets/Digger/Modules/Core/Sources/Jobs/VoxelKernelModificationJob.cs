@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -30,7 +30,7 @@ namespace Digger.Modules.Core.Sources.Jobs
 
         [WriteOnly] public NativeArray<Voxel> VoxelsOut;
 
-        // Smooth action only
+        
         [ReadOnly] [NativeDisableParallelForRestriction]
         public NativeArray<Voxel> NeighborVoxelsLBB;
 
@@ -122,7 +122,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             var terrainHeight = Heights[Utils.XYZToHeightIndex(pi, SizeVox)];
             var terrainHeightValue = p.y + ChunkAltitude - terrainHeight;
 
-            // Always use a spherical brush
+            
             var distance = ComputeSphereDistance(p);
 
             Voxel voxel;
@@ -134,7 +134,7 @@ namespace Digger.Modules.Core.Sources.Jobs
                     voxel = ApplySharpen(index, pi, distance, terrainHeightValue);
                     break;
                 default:
-                    return; // never happens
+                    return; 
             }
 
             if (voxel.Alteration != Voxel.Unaltered) {
@@ -274,7 +274,7 @@ namespace Digger.Modules.Core.Sources.Jobs
 
         private Voxel GetVoxelAt(int x, int y, int z)
         {
-            // [x * SizeVox * SizeVox + y * SizeVox + z]
+            
             if (x == -1) {
                 if (y == -1) {
                     if (z == -1) {

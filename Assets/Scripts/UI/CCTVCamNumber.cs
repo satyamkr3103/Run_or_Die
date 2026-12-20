@@ -1,11 +1,6 @@
 using UnityEngine;
 using TMPro;
 
-/// <summary>
-/// Attach this script to your "Text (TMP)" GameObject in the Saboteur HUD.
-/// It automatically updates the camera number text (e.g. "CAM 01", "CAM 02")
-/// whenever the Saboteur switches CCTV cameras using Left/Right arrows.
-/// </summary>
 [RequireComponent(typeof(TMP_Text))]
 public class CCTVCamNumber : MonoBehaviour
 {
@@ -37,10 +32,13 @@ public class CCTVCamNumber : MonoBehaviour
         UpdateDisplay();
     }
 
+    private float nextSearchTime = 0f;
+
     private void Update()
     {
-        if (cameraSwitcher == null)
+        if (cameraSwitcher == null && Time.time >= nextSearchTime)
         {
+            nextSearchTime = Time.time + 1.0f;
             FindCameraSwitcher();
         }
 

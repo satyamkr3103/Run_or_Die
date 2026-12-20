@@ -12,6 +12,7 @@ public class SaboteurController : NetworkBehaviour
     [Header("References")]
     [SerializeField] private SaboteurTargeting targeting;
     [SerializeField] private SaboteurAbilityManager abilityManager;
+    [SerializeField] private SaboteurAbilityRestriction abilityRestriction;
 
     private PlayerInputActions inputActions;
     private NetworkPlayerRole playerRole;
@@ -22,6 +23,20 @@ public class SaboteurController : NetworkBehaviour
     {
         inputActions = new PlayerInputActions();
         playerRole = GetComponent<NetworkPlayerRole>();
+        if (explosionAbility == null) explosionAbility = GetComponent<ExplosionAbility>();
+        if (boulderAbility == null) boulderAbility = GetComponent<BoulderAbility>();
+        if (pushBlastAbility == null) pushBlastAbility = GetComponent<PushBlastAbility>();
+        if (triggerBombAbility == null) triggerBombAbility = GetComponent<TriggerBombAbility>();
+        if (targeting == null) targeting = GetComponent<SaboteurTargeting>() ?? GetComponentInChildren<SaboteurTargeting>();
+        if (abilityManager == null) abilityManager = GetComponent<SaboteurAbilityManager>() ?? GetComponentInChildren<SaboteurAbilityManager>();
+        if (abilityRestriction == null)
+        {
+            abilityRestriction = GetComponent<SaboteurAbilityRestriction>();
+        }
+        if (abilityRestriction == null)
+        {
+            abilityRestriction = gameObject.AddComponent<SaboteurAbilityRestriction>();
+        }
     }
 
     public override void OnNetworkSpawn()
@@ -92,7 +107,7 @@ public class SaboteurController : NetworkBehaviour
         controlsEnabled = false;
     }
 
-    private bool CanUseAbility()
+    private bool CanUseAbility(Vector3 targetPosition)
     {
         if (!IsOwner)
             return false;
@@ -115,6 +130,12 @@ public class SaboteurController : NetworkBehaviour
             return false;
         }
 
+        if (abilityRestriction != null && abilityRestriction.IsTargetInsideDenialRadius(targetPosition))
+        {
+            GameAudio.PlayEnergyWarning();
+            return false;
+        }
+
         bool canUse = abilityManager.CanUseAbility();
         if (!canUse)
         {
@@ -124,6 +145,7 @@ public class SaboteurController : NetworkBehaviour
     }
 
     public SaboteurAbilityManager AbilityManager => abilityManager;
+    public SaboteurAbilityRestriction AbilityRestriction => abilityRestriction;
     public ExplosionAbility ExplosionAbility => explosionAbility;
     public BoulderAbility BoulderAbility => boulderAbility;
     public PushBlastAbility PushBlastAbility => pushBlastAbility;
@@ -131,10 +153,13 @@ public class SaboteurController : NetworkBehaviour
 
     public void TriggerExplosion()
     {
-        if (!CanUseAbility() || explosionAbility == null || targeting == null)
+        if (targeting == null || explosionAbility == null)
             return;
 
         Vector3 targetPosition = targeting.GetTargetPosition();
+        if (!CanUseAbility(targetPosition))
+            return;
+
         GameAudio.PlayAbilityActivate(targetPosition);
         explosionAbility.Activate(targetPosition);
         abilityManager.StartCooldown();
@@ -142,10 +167,13 @@ public class SaboteurController : NetworkBehaviour
 
     public void TriggerBoulder()
     {
-        if (!CanUseAbility() || targeting == null)
+        if (targeting == null)
             return;
 
         Vector3 spawnPosition = targeting.GetTargetPosition();
+        if (!CanUseAbility(spawnPosition))
+            return;
+
         GameAudio.PlayAbilityActivate(spawnPosition);
         RequestBoulderRpc(spawnPosition);
         abilityManager.StartCooldown();
@@ -153,26 +181,13 @@ public class SaboteurController : NetworkBehaviour
 
     public void TriggerPushBlast()
     {
-        if (!CanUseAbility() || targeting == null)
-            return;
 
-        if (pushBlastAbility == null)
-        {
-            pushBlastAbility = GetComponent<PushBlastAbility>();
-        }
-
-        if (pushBlastAbility == null)
-            return;
-
-        Vector3 targetPosition = targeting.GetTargetPosition();
-        GameAudio.PlayAbilityActivate(targetPosition);
-        RequestPushBlastRpc(targetPosition);
-        abilityManager.StartCooldown();
+        return;
     }
 
     public void OnTriggerBombAbility()
     {
-        if (!CanUseAbility() || targeting == null)
+        if (targeting == null)
             return;
 
         if (triggerBombAbility == null)
@@ -183,7 +198,13 @@ public class SaboteurController : NetworkBehaviour
         if (triggerBombAbility == null)
             return;
 
+        if (triggerBombAbility.HasUsedThisRound)
+            return;
+
         Vector3 targetPosition = targeting.GetTargetPosition();
+        if (!CanUseAbility(targetPosition))
+            return;
+
         GameAudio.PlayAbilityActivate(targetPosition);
         triggerBombAbility.Activate(targetPosition);
         abilityManager.StartCooldown();
@@ -220,31 +241,36 @@ public class SaboteurController : NetworkBehaviour
     private void RequestBoulderRpc(
         Vector3 spawnPosition)
     {
-        if (!IsServer ||
-            !IsSaboteurServer())
+        if (!IsServer)
+            return;
+
+        if (abilityRestriction != null && abilityRestriction.IsTargetInsideDenialRadius(spawnPosition))
         {
             return;
         }
 
         if (boulderAbility == null)
+        {
+            boulderAbility = GetComponent<BoulderAbility>();
+        }
+
+        if (boulderAbility == null)
             return;
 
+        Vector3 direction = Vector3.forward;
         GameObject runner = FindRunner();
-
-        if (runner == null)
-            return;
-
-        Vector3 direction =
-            runner.transform.position -
-            spawnPosition;
-
-        direction.y = 0f;
-
-        if (direction.sqrMagnitude < 0.01f)
-            return;
+        if (runner != null)
+        {
+            Vector3 diff = runner.transform.position - spawnPosition;
+            diff.y = 0f;
+            if (diff.sqrMagnitude > 0.01f)
+            {
+                direction = diff.normalized;
+            }
+        }
 
         boulderAbility.Activate(
-            spawnPosition + Vector3.up,
+            spawnPosition + Vector3.up * 0.8f,
             direction
         );
     }
@@ -256,8 +282,10 @@ public class SaboteurController : NetworkBehaviour
     private void RequestPushBlastRpc(
         Vector3 targetPosition)
     {
-        if (!IsServer ||
-            !IsSaboteurServer())
+        if (!IsServer)
+            return;
+
+        if (abilityRestriction != null && abilityRestriction.IsTargetInsideDenialRadius(targetPosition))
         {
             return;
         }

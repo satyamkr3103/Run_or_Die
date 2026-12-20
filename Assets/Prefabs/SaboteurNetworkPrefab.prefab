@@ -21,6 +21,7 @@ GameObject:
   - component: {fileID: 7044390607666559155}
   - component: {fileID: 5388711182321387929}
   - component: {fileID: 230521161190860856}
+  - component: {fileID: 3148886920658030214}
   m_Layer: 0
   m_Name: SaboteurNetworkPrefab
   m_TagString: Untagged
@@ -40,7 +41,8 @@ Transform:
   m_LocalPosition: {x: 2.67, y: 5, z: 13}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 402372117569714027}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &3250088449916253384
@@ -55,7 +57,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3285638591
+  GlobalObjectIdHash: 2129943252
   InScenePlacedSourceGlobalObjectIdHash: 2129943252
   DeferredDespawnTick: 0
   Ownership: 1
@@ -88,27 +90,27 @@ MonoBehaviour:
   RotationInterpolationType: 0
   ScaleInterpolationType: 0
   PositionLerpSmoothing: 1
-  PositionMaxInterpolationTime: 0.1
+  PositionMaxInterpolationTime: 0.05
   RotationLerpSmoothing: 1
-  RotationMaxInterpolationTime: 0.1
+  RotationMaxInterpolationTime: 0.05
   ScaleLerpSmoothing: 1
   ScaleMaxInterpolationTime: 0.1
   AuthorityMode: 1
   TickSyncChildren: 0
-  UseUnreliableDeltas: 0
+  UseUnreliableDeltas: 1
   SyncPositionX: 1
   SyncPositionY: 1
   SyncPositionZ: 1
   SyncRotAngleX: 1
   SyncRotAngleY: 1
   SyncRotAngleZ: 1
-  SyncScaleX: 1
-  SyncScaleY: 1
-  SyncScaleZ: 1
-  PositionThreshold: 0.001
-  RotAngleThreshold: 0.01
+  SyncScaleX: 0
+  SyncScaleY: 0
+  SyncScaleZ: 0
+  PositionThreshold: 0.02
+  RotAngleThreshold: 0.5
   ScaleThreshold: 0.01
-  UseQuaternionSynchronization: 0
+  UseQuaternionSynchronization: 1
   UseQuaternionCompression: 0
   UseHalfFloatPrecision: 0
   InLocalSpace: 0
@@ -133,6 +135,150 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  PlayerName:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue:
+      utf8LengthInBytes: 0
+      bytes:
+        offset0000:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        offset0016:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        offset0032:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        byte0048: 0
+        byte0049: 0
+        byte0050: 0
+        byte0051: 0
+        byte0052: 0
+        byte0053: 0
+        byte0054: 0
+        byte0055: 0
+        byte0056: 0
+        byte0057: 0
+        byte0058: 0
+        byte0059: 0
+        byte0060: 0
+        byte0061: 0
+  PlayerId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue:
+      utf8LengthInBytes: 0
+      bytes:
+        offset0000:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        offset0016:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        offset0032:
+          byte0000: 0
+          byte0001: 0
+          byte0002: 0
+          byte0003: 0
+          byte0004: 0
+          byte0005: 0
+          byte0006: 0
+          byte0007: 0
+          byte0008: 0
+          byte0009: 0
+          byte0010: 0
+          byte0011: 0
+          byte0012: 0
+          byte0013: 0
+          byte0014: 0
+          byte0015: 0
+        byte0048: 0
+        byte0049: 0
+        byte0050: 0
+        byte0051: 0
+        byte0052: 0
+        byte0053: 0
+        byte0054: 0
+        byte0055: 0
+        byte0056: 0
+        byte0057: 0
+        byte0058: 0
+        byte0059: 0
+        byte0060: 0
+        byte0061: 0
 --- !u!114 &7133280234852350364
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -160,7 +306,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SaboteurEnergy
   ShowTopMostFoldoutHeaderGroup: 1
   maxEnergy: 100
-  regenerationRate: 2
+  regenerationRate: 2.3
 --- !u!114 &5709787313122558381
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -180,6 +326,7 @@ MonoBehaviour:
   triggerBombAbility: {fileID: 230521161190860856}
   targeting: {fileID: 7328274373594204421}
   abilityManager: {fileID: 5461337670860663905}
+  abilityRestriction: {fileID: 0}
 --- !u!114 &1523088882105764053
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -193,15 +340,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ExplosionAbility
   ShowTopMostFoldoutHeaderGroup: 1
-  explosionPrefab: {fileID: 5576369983264231418, guid: 11fd8ec3b58fbfe4096d2d1301b3aadf, type: 3}
-  explosionRadius: 4
-  runnerDamage: 25
+  explosionPrefab: {fileID: 3073596322568320712, guid: c24f843eafc20b04eb4f0cfc1fd60e22, type: 3}
+  explosionRadius: 6
+  runnerDamage: 20
   knockbackForce: 12
   upwardForce: 4
   knockbackDuration: 0.5
   warningDuration: 2
-  warningPrefab: {fileID: 1501205797230912041, guid: d6c9aabb7204fc24ea79fb6adea16671, type: 3}
-  energyCost: 25
+  warningPrefab: {fileID: 2340750507040580668, guid: 74ef6200590d82c45b0c13fd51947f23, type: 3}
+  energyCost: 30
   energy: {fileID: 73508643803364545}
 --- !u!114 &7328274373594204421
 MonoBehaviour:
@@ -220,6 +367,9 @@ MonoBehaviour:
   cursorColor: {r: 1, g: 0.25, b: 0.2, a: 0.9}
   cursorSize: 24
   groundMarkerRadius: 1.2
+  targetPositionSyncThreshold: 0.05
+  targetSyncInterval: 0.04
+  markerFollowSpeed: 18
 --- !u!114 &5461337670860663905
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -232,7 +382,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b39f93f35f3fa6479f37ec055704990, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SaboteurAbilityManager
-  abilityCooldown: 1
+  abilityCooldown: 4
 --- !u!114 &7044390607666559155
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -247,6 +397,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoulderAbility
   boulderPrefab: {fileID: 679521670768811282, guid: 30a541691aaa38a48abc23cfde7cc286, type: 3}
   boulderSpeed: 10
+  boulderLifetime: 10
   energyCost: 30
   energy: {fileID: 73508643803364545}
 --- !u!114 &5388711182321387929
@@ -287,7 +438,127 @@ MonoBehaviour:
   energyCost: 10
   searchRadius: 4
   blastRadius: 5
-  runnerDamage: 45
-  explosionPrefab: {fileID: 0}
+  runnerDamage: 20
+  explosionPrefab: {fileID: 3073596322568320712, guid: c24f843eafc20b04eb4f0cfc1fd60e22, type: 3}
   saboteurMarkerPrefab: {fileID: 0}
   energy: {fileID: 73508643803364545}
+  HasBeenUsedThisRound:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+--- !u!114 &3148886920658030214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4051367279283318449}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e5379ba08520594588252ebbf73f683, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SaboteurAbilityRestriction
+  ShowTopMostFoldoutHeaderGroup: 1
+  abilityDisableRadius: 5.9
+  abilityDisableRadiusVisual: {fileID: 5511292735961015678, guid: 68672db889529f14895597ad78acc23b, type: 3}
+  restrictionVFXPrefab: {fileID: 2208094279466805343, guid: 1137afeb17924494a900ab640927b7af, type: 3}
+  vfxHeightOffset: 0.05
+  vfxScaleMultiplier: 3.7
+  baseVFXDiameter: 20
+  decalHeightOffset: 1
+  projectionDepth: 2
+  radiusVisualScaleMultiplier: 1.25
+  baseMeshDiameter: 3
+  disableDuringWaterRescue: 1
+  disableWhenDead: 1
+  disableWhenGameNotPlaying: 1
+  disableWhenNoGround: 1
+  disableWhenOverWater: 1
+  disableWhenAirborne: 1
+  maxAirborneGroundDistance: 2.8
+  groundLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!1001 &6364646317423393687
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 5510713907545329833}
+    m_Modifications:
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045245, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_Name
+      value: Aura Teal VFX
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045245, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6757166724137045247, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+--- !u!4 &402372117569714027 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6757166724137045244, guid: 0cf793e9d759de54fafd5da62ed48b12, type: 3}
+  m_PrefabInstance: {fileID: 6364646317423393687}
+  m_PrefabAsset: {fileID: 0}

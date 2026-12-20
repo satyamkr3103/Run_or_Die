@@ -44,7 +44,7 @@ namespace Digger.Modules.Core.Sources.TerrainInterface
             }
             
             Utils.Profiler.BeginSample("VoxelChunk.FeedHeights");
-            var size = digger.SizeVox + 2; // we take heights more then chunk size
+            var size = digger.SizeVox + 2; 
             heightArray = new float[size * size];
 
             Utils.Profiler.BeginSample("VoxelChunk.FeedHeights>Loop");

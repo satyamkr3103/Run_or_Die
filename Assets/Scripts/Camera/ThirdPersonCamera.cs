@@ -71,10 +71,14 @@ public class ThirdPersonCamera : MonoBehaviour
 
     public void UpdateLook(Vector2 input)
     {
-        yaw += input.x * sensitivity * Time.deltaTime;
-        pitch -= input.y * sensitivity * Time.deltaTime;
+
+        float lookSensitivity = sensitivity * 0.016f;
+        yaw += input.x * lookSensitivity;
+        pitch -= input.y * lookSensitivity;
         pitch = Mathf.Clamp(pitch, minVerticalAngle, maxVerticalAngle);
     }
+
+    private static readonly RaycastHit[] sphereCastHits = new RaycastHit[16];
 
     public (Vector3 position, Quaternion rotation) CalculateCameraTransform()
     {
@@ -82,28 +86,29 @@ public class ThirdPersonCamera : MonoBehaviour
             return (transform.position, transform.rotation);
 
         Quaternion targetRotation = Quaternion.Euler(pitch, yaw, 0f);
-        currentRotation = Quaternion.Slerp(currentRotation, targetRotation, 1f - Mathf.Exp(-rotationSmoothSpeed * Time.deltaTime));
+        currentRotation = Quaternion.Slerp(currentRotation, targetRotation, 1f - Mathf.Exp(-Mathf.Max(rotationSmoothSpeed, 45f) * Time.deltaTime));
 
         Vector3 pivotPosition = target.position + Vector3.up * height + (currentRotation * Vector3.right) * shoulderOffset;
         Vector3 lookDirection = -(currentRotation * Vector3.forward);
 
         float targetDistance = defaultDistance;
 
-        RaycastHit[] hits = Physics.SphereCastAll(
+        int hitCount = Physics.SphereCastNonAlloc(
             pivotPosition,
             cameraRadius,
             lookDirection,
+            sphereCastHits,
             defaultDistance,
             Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore);
 
-        if (hits.Length > 0)
+        if (hitCount > 0)
         {
-            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            float closestValidDistance = float.MaxValue;
 
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                RaycastHit hit = hits[i];
+                RaycastHit hit = sphereCastHits[i];
 
                 if (target != null && hit.collider.transform.root == target.root)
                     continue;
@@ -111,8 +116,15 @@ public class ThirdPersonCamera : MonoBehaviour
                 if (hit.collider.GetComponentInParent<CameraCollisionSurface>() == null)
                     continue;
 
-                targetDistance = Mathf.Clamp(hit.distance - collisionOffset, minDistance, defaultDistance);
-                break;
+                if (hit.distance < closestValidDistance)
+                {
+                    closestValidDistance = hit.distance;
+                }
+            }
+
+            if (closestValidDistance < float.MaxValue)
+            {
+                targetDistance = Mathf.Clamp(closestValidDistance - collisionOffset, minDistance, defaultDistance);
             }
         }
 

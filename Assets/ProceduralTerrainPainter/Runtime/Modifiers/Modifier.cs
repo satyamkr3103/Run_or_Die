@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -45,8 +45,8 @@ namespace sc.terrain.proceduralpainter
 
         public static void SetBlendMode(Material mat, BlendMode mode)
         {
-            //Note: The source is actually the current filter, destination the result from previous filters
-            //Meaning operations are reversed
+            
+            
 
             switch (mode)
             {
@@ -86,9 +86,9 @@ namespace sc.terrain.proceduralpainter
             
         }  
 
-        /// <summary>
-        /// Set any material properties here. Base implementation must be called, it sets the blend mode and opacity
-        /// </summary>
+        
+        
+        
         public virtual void Configure(Material material)
         {
             SetBlendMode(material, blendMode);
@@ -99,7 +99,7 @@ namespace sc.terrain.proceduralpainter
         {
             if (!enabled || opacity == 0) return;
             
-            //Debug.Log("<b>Executing:</b> " + this.name + ". SRC: <i>" + source.name + "</i> DEST: <i>" + destination.name + "</i>. Pass: " + passIndex);
+            
             
             Graphics.Blit(null, target, ModifierStack.filterMat, (int)passIndex);
         }

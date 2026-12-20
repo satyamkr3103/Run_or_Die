@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -114,7 +114,7 @@ namespace Digger.Modules.Core.Sources
 
         public string BasePathData {
             get {
-                // Handle legacy
+                
                 if (string.IsNullOrEmpty(basePathData)) {
                     basePathData = ComputeBasePathData();
                 }
@@ -372,7 +372,7 @@ namespace Digger.Modules.Core.Sources
 
         private void SyncChunksWithVersion(VersionInfo versionInfo)
         {
-            // Remove chunks that don't exist in this version
+            
             var chunksToRemove = new List<Chunk>();
             foreach (var chunk in chunks) {
                 if (!versionInfo.AliveChunks.Contains(chunk.Key)) {
@@ -422,10 +422,10 @@ namespace Digger.Modules.Core.Sources
 #endif
         }
 
-        /// <summary>
-        /// PreInit setup mandatory fields Terrain, Master and Guid, and it create directories.
-        /// This is idempotent and can be called several times.
-        /// </summary>
+        
+        
+        
+        
         public void PreInit(bool enablePersistence)
         {
             this.disablePersistence = !enablePersistence;
@@ -450,9 +450,9 @@ namespace Digger.Modules.Core.Sources
             CreateDirs();
         }
 
-        /// <summary>
-        /// Initialize Digger and eventually reloads chunks
-        /// </summary>
+        
+        
+        
         public void Init(LoadType loadType)
         {
             var terrainData = Terrain.terrainData;
@@ -483,7 +483,7 @@ namespace Digger.Modules.Core.Sources
             Utils.Profiler.BeginSample("[Dig] Reload");
             CreateDirs();
 
-            // check terrain scale and Digger transform
+            
             gameObject.layer = Layer;
             Terrain.transform.rotation = Quaternion.identity;
             Terrain.transform.localScale = Vector3.one;
@@ -699,7 +699,7 @@ namespace Digger.Modules.Core.Sources
                     Utils.Profiler.EndSample();
                     if (runAsync && stopwatch.ElapsedMilliseconds > 4) {
                         stopwatch.Stop();
-                        yield return null; // Continue on next frame
+                        yield return null; 
                         stopwatch.Restart();
                     }
                 }
@@ -716,7 +716,7 @@ namespace Digger.Modules.Core.Sources
 
             stopwatch.Stop();
             if (runAsync && stopwatch.ElapsedMilliseconds > 1) {
-                yield return null; // Skip one frame
+                yield return null; 
             }
         }
 
@@ -942,17 +942,17 @@ namespace Digger.Modules.Core.Sources
         private bool IsUseless(Vector3i chunkPosition)
         {
             if (!chunks.TryGetValue(chunkPosition, out var chunk))
-                return false; // if it doesn't exist, it doesn't need to be removed
+                return false; 
             if (chunk.HasVisualMesh)
-                return false; // if it has a visual mesh, it must not be removed
+                return false; 
             foreach (var direction in Vector3i.allDirections) {
                 if (!chunks.TryGetValue(chunkPosition + direction, out var neighbour))
                     continue;
             }
 
-            // we do this test last because it is slow
+            
             if (chunk.VoxelChunk && chunk.VoxelChunk.HasAlteredVoxels())
-                return false; // if it has altered voxels, it must not be removed
+                return false; 
 
             return true;
         }

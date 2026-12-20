@@ -28,7 +28,7 @@ public class WaterRescueUI : MonoBehaviour
     [Header("Laboon Counter UI")]
     [Tooltip("Images representing Laboon rescue tokens. Will be toggled active/inactive based on remaining uses.")]
     [SerializeField] private GameObject[] laboonIconObjects;
-    [Tooltip("Optional text fallback displaying whale icons like 🐋 🐋 🐋")]
+    [Tooltip("Optional text fallback displaying whale icons ")]
     [SerializeField] private TMP_Text laboonIconsText;
 
     [Header("Red Vignette Settings")]
@@ -67,12 +67,37 @@ public class WaterRescueUI : MonoBehaviour
 
         if (WaterRescueManager.Instance != null)
         {
+            WaterRescueManager.Instance.OnRescueStateChanged -= HandleRescueStateChanged;
             WaterRescueManager.Instance.OnRescueStateChanged += HandleRescueStateChanged;
+
+            WaterRescueManager.Instance.OnLaboonRescuesChanged -= HandleLaboonRescuesChanged;
             WaterRescueManager.Instance.OnLaboonRescuesChanged += HandleLaboonRescuesChanged;
+
+            WaterRescueManager.Instance.OnRescueEnded -= HandleRescueEnded;
             WaterRescueManager.Instance.OnRescueEnded += HandleRescueEnded;
+
+            WaterRescueManager.Instance.OnContestResult -= HandleContestResult;
             WaterRescueManager.Instance.OnContestResult += HandleContestResult;
 
             UpdateLaboonIcons(WaterRescueManager.Instance.RemainingLaboonRescues);
+
+            if (WaterRescueManager.Instance.IsRescueActive || WaterRescueManager.Instance.CurrentState != WaterRescueState.None)
+            {
+                HandleRescueStateChanged(WaterRescueManager.Instance.CurrentState);
+            }
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (WaterRescueManager.Instance != null)
+        {
+            UpdateLaboonIcons(WaterRescueManager.Instance.RemainingLaboonRescues);
+
+            if (WaterRescueManager.Instance.IsRescueActive || WaterRescueManager.Instance.CurrentState != WaterRescueState.None)
+            {
+                HandleRescueStateChanged(WaterRescueManager.Instance.CurrentState);
+            }
         }
     }
 
@@ -116,10 +141,7 @@ public class WaterRescueUI : MonoBehaviour
         switch (state)
         {
             case WaterRescueState.None:
-                SetUIVisible(false);
-                SetVignetteCoverage(0f);
-                StopTextPulse();
-                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
+                ForceHideUI();
                 break;
 
             case WaterRescueState.Falling:
@@ -160,19 +182,16 @@ public class WaterRescueUI : MonoBehaviour
                 if (runnerSideContainer != null) runnerSideContainer.SetActive(true);
                 if (saboteurSideContainer != null) saboteurSideContainer.SetActive(true);
 
-                StartTextPulse();
                 float contestDuration = WaterRescueManager.Instance != null ? WaterRescueManager.Instance.ContestDuration : 5.0f;
                 StartCoroutine(RunContestProgressBar(contestDuration));
                 break;
 
             case WaterRescueState.RunnerWinning:
-                StopTextPulse();
                 AnimateVignetteCoverage(0.0f, 1.2f);
                 if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
 
             case WaterRescueState.SaboteurWinning:
-                StopTextPulse();
                 AnimateVignetteCoverage(1.0f, 0.8f);
                 if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
                 break;
@@ -192,13 +211,18 @@ public class WaterRescueUI : MonoBehaviour
                 break;
 
             case WaterRescueState.Complete:
-                SetInstruction("");
-                SetStatus("");
-                SetVignetteCoverage(0f);
-                SetUIVisible(false);
-                if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
+                ForceHideUI();
                 break;
         }
+    }
+
+    public void ForceHideUI()
+    {
+        SetInstruction("");
+        SetStatus("");
+        SetVignetteCoverage(0f);
+        if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
+        SetUIVisible(false);
     }
 
     private void HandleLaboonRescuesChanged(int remaining)
@@ -208,10 +232,7 @@ public class WaterRescueUI : MonoBehaviour
 
     private void HandleRescueEnded()
     {
-        SetUIVisible(false);
-        SetVignetteCoverage(0f);
-        StopTextPulse();
-        if (contestPanelRoot != null) contestPanelRoot.SetActive(false);
+        ForceHideUI();
     }
 
     private void HandleContestResult(int runnerCount, int saboteurCount, bool runnerWon)
@@ -225,7 +246,7 @@ public class WaterRescueUI : MonoBehaviour
         {
             string msg = isSaboteur
                 ? $"RUNNER ESCAPED DROWNING!\nRunner: {runnerCount} | Saboteur: {saboteurCount}"
-                : $"LABOON RESCUE SUCCEEDED! 🐋\nRunner: {runnerCount} | Saboteur: {saboteurCount}";
+                : $"LABOON RESCUE SUCCEEDED! \nRunner: {runnerCount} | Saboteur: {saboteurCount}";
             SetInstruction(msg);
             SetStatus("Rescue Succeeded");
             AnimateVignetteCoverage(0.0f, 1.2f);
@@ -233,8 +254,8 @@ public class WaterRescueUI : MonoBehaviour
         else
         {
             string msg = isSaboteur
-                ? $"DROWNING SUCCESSFUL! 💀\nSaboteur: {saboteurCount} | Runner: {runnerCount}"
-                : $"RESCUE COUNTERED! 💀\nSaboteur: {saboteurCount} | Runner: {runnerCount}";
+                ? $"DROWNING SUCCESSFUL! \nSaboteur: {saboteurCount} | Runner: {runnerCount}"
+                : $"RESCUE COUNTERED! \nSaboteur: {saboteurCount} | Runner: {runnerCount}";
             SetInstruction(msg);
             SetStatus("Drowning Successful");
             AnimateVignetteCoverage(1.0f, 0.8f);
@@ -311,6 +332,23 @@ public class WaterRescueUI : MonoBehaviour
         {
             canvasGroup.alpha = visible ? 1f : 0f;
             canvasGroup.blocksRaycasts = visible;
+        }
+
+        if (uiAnimator != null)
+        {
+            uiAnimator.gameObject.SetActive(visible);
+        }
+
+        if (instructionText != null)
+        {
+            if (!visible) instructionText.text = "";
+            instructionText.gameObject.SetActive(visible);
+        }
+
+        if (statusText != null)
+        {
+            if (!visible) statusText.text = "";
+            statusText.gameObject.SetActive(visible);
         }
     }
 
@@ -474,50 +512,4 @@ public class WaterRescueUI : MonoBehaviour
         }
     }
 
-    private void StartTextPulse()
-    {
-        StopTextPulse();
-        textPulseCoroutine = StartCoroutine(TextPulseRoutine());
-    }
-
-    private void StopTextPulse()
-    {
-        if (textPulseCoroutine != null)
-        {
-            StopCoroutine(textPulseCoroutine);
-            textPulseCoroutine = null;
-        }
-
-        if (instructionText != null)
-        {
-            instructionText.transform.localScale = Vector3.one;
-        }
-    }
-
-    private IEnumerator TextPulseRoutine()
-    {
-        if (instructionText == null)
-            yield break;
-
-        while (true)
-        {
-            float elapsed = 0f;
-            while (elapsed < 0.25f)
-            {
-                elapsed += Time.deltaTime;
-                float scale = Mathf.Lerp(1f, 1.2f, elapsed / 0.25f);
-                instructionText.transform.localScale = Vector3.one * scale;
-                yield return null;
-            }
-
-            elapsed = 0f;
-            while (elapsed < 0.25f)
-            {
-                elapsed += Time.deltaTime;
-                float scale = Mathf.Lerp(1.2f, 1f, elapsed / 0.25f);
-                instructionText.transform.localScale = Vector3.one * scale;
-                yield return null;
-            }
-        }
-    }
 }

@@ -1,15 +1,15 @@
-﻿using Digger.Modules.Core.Sources.Jobs;
+using Digger.Modules.Core.Sources.Jobs;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace Digger.Modules.Core.Editor
 {
-    // ensure class initializer is called whenever scripts recompile
+    
     [InitializeOnLoad]
     public class PlayModeStateChanged
     {
-        // register an event handler when the class is initialized
+        
         static PlayModeStateChanged()
         {
             SceneManager.sceneLoaded += SceneLoaded;

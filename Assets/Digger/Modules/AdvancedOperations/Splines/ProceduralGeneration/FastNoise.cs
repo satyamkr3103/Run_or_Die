@@ -1,30 +1,30 @@
-// FastNoise.cs
-//
-// MIT License
-//
-// Copyright(c) 2017 Jordan Peck
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files(the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and / or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions :
-//
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
-//
-// The developer's email is jorzixdan.me2@gzixmail.com (for great email, take
-// off every 'zix'.)
-//
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 using System;
 using System.Runtime.CompilerServices;
@@ -238,102 +238,102 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             CalculateFractalBounding();
         }
 
-        // Returns a 0 float/double
+        
         public static float GetDecimalType()
         {
             return 0;
         }
 
-        // Returns the seed used by this object
+        
         public int GetSeed()
         {
             return m_seed;
         }
 
-        // Sets seed used for all noise types
-        // Default: 1337
+        
+        
         public void SetSeed(int seed)
         {
             m_seed = seed;
         }
 
-        // Sets frequency for all noise types
-        // Default: 0.01
+        
+        
         public void SetFrequency(float frequency)
         {
             m_frequency = frequency;
         }
 
-        // Changes the interpolation method used to smooth between noise values
-        // Possible interpolation methods (lowest to highest quality) :
-        // - Linear
-        // - Hermite
-        // - Quintic
-        // Used in Value, Gradient Noise and Position Perturbing
-        // Default: Quintic
+        
+        
+        
+        
+        
+        
+        
         public void SetInterp(Interp interp)
         {
             m_interp = interp;
         }
 
-        // Sets noise return type of GetNoise(...)
-        // Default: Simplex
+        
+        
         public void SetNoiseType(NoiseType noiseType)
         {
             m_noiseType = noiseType;
         }
 
 
-        // Sets octave count for all fractal noise types
-        // Default: 3
+        
+        
         public void SetFractalOctaves(int octaves)
         {
             m_octaves = octaves;
             CalculateFractalBounding();
         }
 
-        // Sets octave lacunarity for all fractal noise types
-        // Default: 2.0
+        
+        
         public void SetFractalLacunarity(float lacunarity)
         {
             m_lacunarity = lacunarity;
         }
 
-        // Sets octave gain for all fractal noise types
-        // Default: 0.5
+        
+        
         public void SetFractalGain(float gain)
         {
             m_gain = gain;
             CalculateFractalBounding();
         }
 
-        // Sets method for combining octaves in all fractal noise types
-        // Default: FBM
+        
+        
         public void SetFractalType(FractalType fractalType)
         {
             m_fractalType = fractalType;
         }
 
 
-        // Sets return type from cellular noise calculations
-        // Note: NoiseLookup requires another FastNoise object be set with SetCellularNoiseLookup() to function
-        // Default: CellValue
+        
+        
+        
         public void SetCellularDistanceFunction(CellularDistanceFunction cellularDistanceFunction)
         {
             m_cellularDistanceFunction = cellularDistanceFunction;
         }
 
-        // Sets distance function used in cellular noise calculations
-        // Default: Euclidean
+        
+        
         public void SetCellularReturnType(CellularReturnType cellularReturnType)
         {
             m_cellularReturnType = cellularReturnType;
         }
 
-        // Sets the 2 distance indicies used for distance2 return types
-        // Default: 0, 1
-        // Note: index0 should be lower than index1
-        // Both indicies must be >= 0, index1 must be < 4
+        
+        
+        
+        
         public void SetCellularDistance2Indicies(int cellularDistanceIndex0, int cellularDistanceIndex1)
         {
             m_cellularDistanceIndex0 = math.min(cellularDistanceIndex0, cellularDistanceIndex1);
@@ -343,17 +343,17 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             m_cellularDistanceIndex1 = math.min(math.max(m_cellularDistanceIndex1, 0), FN_CELLULAR_INDEX_MAX);
         }
 
-        // Sets the maximum distance a cellular point can move from it's grid position
-        // Setting this high will make artifacts more common
-        // Default: 0.45
+        
+        
+        
         public void SetCellularJitter(float cellularJitter)
         {
             m_cellularJitter = cellularJitter;
         }
 
 
-        // Sets the maximum perturb distance from original location when using GradientPerturb{Fractal}(...)
-        // Default: 1.0
+        
+        
         public void SetGradientPerturbAmp(float gradientPerturbAmp)
         {
             m_gradientPerturbAmp = gradientPerturbAmp;
@@ -403,7 +403,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             m_fractalBounding = 1 / ampFractal;
         }
 
-        // Hashing
+        
         private const int X_PRIME = 1619;
         private const int Y_PRIME = 31337;
         private const int Z_PRIME = 6971;
@@ -528,23 +528,23 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             hash = (hash >> 13) ^ hash;
 
             hash &= 31;
-            float a = yd, b = zd, c = wd; // X,Y,Z
-            switch (hash >> 3) { // OR, DEPENDING ON HIGH ORDER 2 BITS:
+            float a = yd, b = zd, c = wd; 
+            switch (hash >> 3) { 
                 case 1:
                     a = wd;
                     b = xd;
                     c = yd;
-                    break; // W,X,Y
+                    break; 
                 case 2:
                     a = zd;
                     b = wd;
                     c = xd;
-                    break; // Z,W,X
+                    break; 
                 case 3:
                     a = yd;
                     b = zd;
                     c = wd;
-                    break; // Y,Z,W
+                    break; 
             }
 
             return ((hash & 4) == 0 ? -a : a) + ((hash & 2) == 0 ? -b : b) + ((hash & 1) == 0 ? -c : c);
@@ -699,7 +699,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             }
         }
 
-        // White Noise
+        
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int FloatCast2Int(float f)
         {
@@ -750,7 +750,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             return ValCoord2D(m_seed, x, y);
         }
 
-        // Value Noise
+        
         public float GetValueFractal(float x, float y, float z)
         {
             x *= m_frequency;
@@ -970,7 +970,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             return math.lerp(xf0, xf1, ys);
         }
 
-        // Gradient Noise
+        
         public float GetPerlinFractal(float x, float y, float z)
         {
             x *= m_frequency;
@@ -1203,7 +1203,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             return math.lerp(xf0, xf1, ys);
         }
 
-        // Simplex Noise
+        
         public float GetSimplexFractal(float x, float y, float z)
         {
             x *= m_frequency;
@@ -1315,7 +1315,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
                     i2 = 1;
                     j2 = 0;
                     k2 = 1;
-                } else // x0 < z0
+                } else 
                 {
                     i1 = 0;
                     j1 = 0;
@@ -1324,7 +1324,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
                     j2 = 0;
                     k2 = 1;
                 }
-            } else // x0 < y0
+            } else 
             {
                 if (y0 < z0) {
                     i1 = 0;
@@ -1340,7 +1340,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
                     i2 = 0;
                     j2 = 1;
                     k2 = 1;
-                } else // x0 >= z0
+                } else 
                 {
                     i1 = 0;
                     j1 = 1;
@@ -1467,8 +1467,8 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             return SingleSimplex(m_seed, x * m_frequency, y * m_frequency);
         }
 
-        //private const float F2 = (float)(1.0 / 2.0);
-        //private const float G2 = (float)(1.0 / 4.0);
+        
+        
 
         private const float SQRT3 = 1.7320508075688772935274463415059f;
         private const float F2 = 0.5f * (SQRT3 - 1.0f);
@@ -1630,7 +1630,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
             return 27 * (n0 + n1 + n2 + n3 + n4);
         }
 
-        // Cubic Noise
+        
         public float GetCubicFractal(float x, float y, float z)
         {
             x *= m_frequency;
@@ -1870,7 +1870,7 @@ namespace Digger.Modules.AdvancedOperations.Splines.ProceduralGeneration
                 ys) * CUBIC_2D_BOUNDING;
         }
 
-        // Cellular Noise
+        
         public float GetCellular(float x, float y, float z)
         {
             x *= m_frequency;

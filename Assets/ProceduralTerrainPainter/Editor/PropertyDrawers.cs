@@ -1,5 +1,5 @@
-﻿// Procedural Terrain Painter by Staggart Creations http://staggart.xyz
-// Copyright protected under Unity Asset Store EULA
+
+
 
 using System.Collections.Generic;
 using UnityEditor;
@@ -92,7 +92,7 @@ namespace sc.terrain.proceduralpainter
             {
                 EditorGUI.BeginProperty(position, label, property);
                 
-                // Draw label
+                
                 position = EditorGUI.PrefixLabel(position, GUIUtility.GetControlID(FocusType.Passive), label);
 
                 Rect rect = position;
@@ -117,8 +117,8 @@ namespace sc.terrain.proceduralpainter
                 position.y += EditorGUIUtility.singleLineHeight;
                 EditorGUI.BeginProperty(position, label, property);
                 
-                // Draw label
-                //position = EditorGUI.PrefixLabel(position, GUIUtility.GetControlID(FocusType.Passive), label);
+                
+                
                 
                 var sliderRect = new Rect(position.x, position.y, 200, position.height);
                 

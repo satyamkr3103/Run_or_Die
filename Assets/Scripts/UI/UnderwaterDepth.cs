@@ -36,11 +36,17 @@ public class UnderwaterDepth : MonoBehaviour
         UpdateState(true);
     }
 
+    private float nextCameraSearchTime = 0f;
+
     private void Update()
     {
         if (mainCamera == null)
         {
-            FindCamera();
+            if (Time.time >= nextCameraSearchTime)
+            {
+                nextCameraSearchTime = Time.time + 1.0f;
+                FindCamera();
+            }
             if (mainCamera == null)
                 return;
         }
@@ -91,7 +97,6 @@ public class UnderwaterDepth : MonoBehaviour
 
         bool shouldBeUnderwater = mainCamera.position.y < depth;
 
-        // Mode 1: Dual Volume Weight Blend (Surface Volume & Underwater Volume)
         if (surfaceVolume != null || underwaterVolume != null)
         {
             float targetUnderwater = shouldBeUnderwater ? 1f : 0f;
@@ -124,7 +129,6 @@ public class UnderwaterDepth : MonoBehaviour
             }
         }
 
-        // Mode 2: Single Volume Profile Swap
         if (postProcessingVolume != null)
         {
             if (isUnderwater != shouldBeUnderwater || instant)

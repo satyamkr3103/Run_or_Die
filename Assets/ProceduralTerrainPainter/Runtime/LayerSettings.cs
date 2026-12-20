@@ -1,5 +1,5 @@
-﻿// Procedural Terrain Painter by Staggart Creations http://staggart.xyz
-// Copyright protected under Unity Asset Store EULA
+
+
 
 using System.Collections.Generic;
 using UnityEngine;

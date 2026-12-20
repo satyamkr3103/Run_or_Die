@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -78,7 +78,7 @@ namespace Digger.Modules.Core.Sources.Jobs
                     distance = GetValueFromInputVoxels(pi);
                     break;
                 default:
-                    return; // never happens
+                    return; 
             }
 
             Voxel voxel;
@@ -99,7 +99,7 @@ namespace Digger.Modules.Core.Sources.Jobs
                     voxel = ApplyResetBrush(index, pi, p, distance);
                     break;
                 default:
-                    return; // never happens
+                    return; 
             }
 
 

@@ -1,9 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Configures Laboon's travel in the Water Rescue Scene between two custom Transform points.
-/// Allows setting a start point, end point, and custom Laboon prefab.
-/// </summary>
 [DisallowMultipleComponent]
 [AddComponentMenu("Gameplay/Water Rescue Scene Laboon Path")]
 public class WaterRescueSceneLaboonPath : MonoBehaviour
@@ -83,9 +79,6 @@ public class WaterRescueSceneLaboonPath : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Spawns Laboon and plays its travel animation from startPoint to endPoint.
-    /// </summary>
     public GameObject PlayTravel(float overrideDuration = -1f, GameObject overridePrefab = null)
     {
         AutoFindPointsIfNull();
@@ -97,7 +90,7 @@ public class WaterRescueSceneLaboonPath : MonoBehaviour
 
         if (startPoint == null || endPoint == null)
         {
-            Debug.LogWarning("[WaterRescueSceneLaboonPath] Cannot play travel: Start or End transform could not be created!");
+
             return null;
         }
 
@@ -143,16 +136,13 @@ public class WaterRescueSceneLaboonPath : MonoBehaviour
         if (startPoint == null || endPoint == null)
             return;
 
-        // Draw start point in green
         Gizmos.color = new Color(0.2f, 1.0f, 0.3f, 0.85f);
         Gizmos.DrawWireSphere(startPoint.position, 1.2f);
         Gizmos.DrawRay(startPoint.position, (endPoint.position - startPoint.position).normalized * 2.5f);
 
-        // Draw end point in red
         Gizmos.color = new Color(1.0f, 0.3f, 0.3f, 0.85f);
         Gizmos.DrawWireSphere(endPoint.position, 1.2f);
 
-        // Draw trajectory path in cyan
         Gizmos.color = Color.cyan;
         if (arcHeight > 0.01f)
         {

@@ -56,7 +56,7 @@ namespace Digger.Modules.Core.Sources.Jobs
                         case 11: return V11;
                     }
 
-                    return new VertexData(); // don't throw an exception to allow Burst compilation
+                    return new VertexData(); 
                 }
             }
         }
@@ -160,7 +160,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             var altB = vB.Alteration;
             if (altB == Voxel.OnSurface) return vB;
 
-            // Use 'Altered' value of the most altered voxel to avoid artifacts (ie. prefer voxel which has been actually altered by VoxelModificationJob over a "virgin" voxel)
+            
             if (altA > altB)
                 return vA;
 
@@ -210,7 +210,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             
 #if UNITY_6000_0_OR_NEWER && (USING_URP || USING_HDRP)
             if (alt == Voxel.Unaltered || alt == Voxel.OnSurface) {
-                // near the terrain surface -> set same texture
+                
                 v->SplatControl1 = GetControlAt(uv, 0);
                 v->SplatControl2 = GetControlAt(uv, 1);
                 v->SplatControl3 = GetControlAt(uv, 2);
@@ -226,7 +226,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             }
 #else
             if (alt == Voxel.Unaltered || alt == Voxel.OnSurface) {
-                // near the terrain surface -> set same texture
+                
                 v->SplatControl0 = GetControlAt(uv, 0);
                 v->SplatControl1 = GetControlAt(uv, 1);
                 v->SplatControl2 = GetControlAt(uv, 2);
@@ -255,7 +255,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             v->UV = uv;
 
             if (voxel.Alteration == Voxel.Unaltered || voxel.Alteration == Voxel.OnSurface) {
-                // near the terrain surface -> set same texture
+                
                 v->Color = new float4(
                     EncodeToFloat(GetControlAt(uv, 0)),
                     EncodeToFloat(GetControlAt(uv, 1)),
@@ -303,7 +303,7 @@ namespace Digger.Modules.Core.Sources.Jobs
 
         private float4 GetControlAt(float2 uv, int index)
         {
-            // adjust splatUVs so the edges of the terrain tile lie on pixel centers
+            
             var splatUV = new float2(uv.x * (alphamapsSize.x - 1), uv.y * (alphamapsSize.y - 1));
 
             var wx = math.clamp(Convert.ToInt32(math.floor(splatUV.x)), 0, alphamapsSize.x - 2);
@@ -455,7 +455,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             if (v6.IsInside) cubeindex |= 64;
             if (v7.IsInside) cubeindex |= 128;
 
-            /* Cube is entirely in/out of the surface */
+            
             if (cubeindex == 0 || cubeindex == 255)
                 return;
 
@@ -481,7 +481,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             var wVert = new WorkVert();
 
             unsafe {
-                /* Find the vertices where the surface intersects the cube */
+                
                 if ((edgeTable[cubeindex] & 1) != 0) {
                     var norm = VertexInterp(voxelNorm.N0, voxelNorm.N1, v0, v1);
                     var relPos = VertexInterp(corners[0], corners[1], v0, v1);
@@ -651,7 +651,7 @@ namespace Digger.Modules.Core.Sources.Jobs
                 }
             }
 
-            /* Create the triangles */
+            
             if (triTable[cubeindex * 16 + 0] == -1) return;
             if (!AddTriangle(0, cubeindex, ref wVert)) return;
             if (triTable[cubeindex * 16 + 3] == -1) return;

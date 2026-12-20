@@ -18,6 +18,8 @@ public class SaboteurEnergy : NetworkBehaviour
 
     public event System.Action<float, float> OnEnergyChanged;
 
+    public float RegenerationRate => regenerationRate;
+
     private void Awake()
     {
         localCurrentEnergy = maxEnergy;
@@ -30,9 +32,15 @@ public class SaboteurEnergy : NetworkBehaviour
         if (IsServer)
         {
             currentEnergy.Value = maxEnergy;
+            localCurrentEnergy = maxEnergy;
+        }
+        else
+        {
+            localCurrentEnergy = currentEnergy.Value;
         }
 
         currentEnergy.OnValueChanged += HandleNetworkEnergyChanged;
+        OnEnergyChanged?.Invoke(localCurrentEnergy, maxEnergy);
     }
 
     public override void OnNetworkDespawn()
@@ -43,26 +51,39 @@ public class SaboteurEnergy : NetworkBehaviour
 
     private void HandleNetworkEnergyChanged(float prev, float next)
     {
+        localCurrentEnergy = next;
         OnEnergyChanged?.Invoke(next, maxEnergy);
     }
 
+    private float lastEnergySyncTime = 0f;
+    private const float ENERGY_SYNC_INTERVAL = 0.15f;
+
     private void Update()
     {
-        if (IsSpawned)
+        if (IsSpawned && IsServer)
         {
-            if (!IsServer)
-                return;
-
-            if (currentEnergy.Value < maxEnergy)
+            if (localCurrentEnergy < maxEnergy)
             {
-                currentEnergy.Value = Mathf.Min(
-                    currentEnergy.Value + regenerationRate * Time.deltaTime,
+                localCurrentEnergy = Mathf.Min(
+                    localCurrentEnergy + regenerationRate * Time.deltaTime,
                     maxEnergy
                 );
+
+                bool timeToSync = Time.time - lastEnergySyncTime >= ENERGY_SYNC_INTERVAL;
+                bool fullRegen = Mathf.Approximately(localCurrentEnergy, maxEnergy);
+
+                if (timeToSync || fullRegen)
+                {
+                    currentEnergy.Value = localCurrentEnergy;
+                    lastEnergySyncTime = Time.time;
+                }
+
+                OnEnergyChanged?.Invoke(localCurrentEnergy, maxEnergy);
             }
         }
         else
         {
+
             if (localCurrentEnergy < maxEnergy)
             {
                 localCurrentEnergy = Mathf.Min(
@@ -84,10 +105,14 @@ public class SaboteurEnergy : NetworkBehaviour
             if (!IsServer)
                 return false;
 
-            if (currentEnergy.Value < amount)
+            if (localCurrentEnergy < amount)
                 return false;
 
-            currentEnergy.Value -= amount;
+            localCurrentEnergy -= amount;
+            currentEnergy.Value = localCurrentEnergy;
+            lastEnergySyncTime = Time.time;
+
+            OnEnergyChanged?.Invoke(localCurrentEnergy, maxEnergy);
             return true;
         }
         else
@@ -113,7 +138,13 @@ public class SaboteurEnergy : NetworkBehaviour
 
     public float GetCurrentEnergy()
     {
-        return IsSpawned ? currentEnergy.Value : localCurrentEnergy;
+        if (!IsSpawned)
+            return localCurrentEnergy;
+
+        if (IsServer)
+            return currentEnergy.Value;
+
+        return localCurrentEnergy;
     }
 
     public float GetMaxEnergy()

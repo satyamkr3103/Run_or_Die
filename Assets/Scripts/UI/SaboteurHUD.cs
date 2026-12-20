@@ -28,36 +28,44 @@ public class SaboteurHUD : MonoBehaviour
     [SerializeField] private Button nextCameraButton;
     [SerializeField] private Button[] cameraButtons;
 
-    [Header("Saboteur Ability Bar UI")]
-    [SerializeField] private GameObject abilityBarRoot;
-
-    [Header("Explosion Ability UI")]
+    [Header("Saboteur Ability Buttons")]
     [SerializeField] private Button explosionButton;
-    [SerializeField] private Image explosionCooldownOverlay;
-    [SerializeField] private TMP_Text explosionCooldownText;
-    [SerializeField] private TMP_Text explosionCostText;
-
-    [Header("Boulder Ability UI")]
     [SerializeField] private Button boulderButton;
-    [SerializeField] private Image boulderCooldownOverlay;
-    [SerializeField] private TMP_Text boulderCooldownText;
-    [SerializeField] private TMP_Text boulderCostText;
-
-    [Header("Push Blast Ability UI")]
     [SerializeField] private Button pushBlastButton;
-    [SerializeField] private Image pushBlastCooldownOverlay;
-    [SerializeField] private TMP_Text pushBlastCooldownText;
-    [SerializeField] private TMP_Text pushBlastCostText;
-
-    [Header("Trigger Bomb Ability UI")]
     [SerializeField] private Button triggerBombButton;
-    [SerializeField] private Image triggerBombCooldownOverlay;
-    [SerializeField] private TMP_Text triggerBombCooldownText;
-    [SerializeField] private TMP_Text triggerBombCostText;
 
-    [Header("Global Ability Cooldown UI")]
-    [SerializeField] private Slider globalCooldownBar;
-    [SerializeField] private TMP_Text globalCooldownText;
+    [Header("Ability Cooldown Panels")]
+    [Tooltip("Cooldown panel enabled while global cooldown is active and disabled when ready.")]
+    [SerializeField] private GameObject explosionCooldownPanel;
+    [Tooltip("Cooldown panel enabled while global cooldown is active and disabled when ready.")]
+    [SerializeField] private GameObject boulderCooldownPanel;
+    [Tooltip("Cooldown panel enabled while global cooldown is active and disabled when ready.")]
+    [SerializeField] private GameObject pushBlastCooldownPanel;
+    [Tooltip("Cooldown panel enabled while global cooldown is active and disabled when ready.")]
+    [SerializeField] private GameObject triggerBombCooldownPanel;
+
+    [Header("Ability Cooldown Countdown Texts")]
+    [Tooltip("Text on the cooldown panel showing remaining cooldown countdown in numbers.")]
+    [SerializeField] private TMP_Text explosionCooldownText;
+    [Tooltip("Text on the cooldown panel showing remaining cooldown countdown in numbers.")]
+    [SerializeField] private TMP_Text boulderCooldownText;
+    [Tooltip("Text on the cooldown panel showing remaining cooldown countdown in numbers.")]
+    [SerializeField] private TMP_Text pushBlastCooldownText;
+    [Tooltip("Text on the cooldown panel showing remaining cooldown countdown in numbers.")]
+    [SerializeField] private TMP_Text triggerBombCooldownText;
+
+    [Header("Timer UI")]
+    [Tooltip("TMP_Text component to display the match timer on the Saboteur HUD.")]
+    [SerializeField] private TMP_Text timerText;
+
+    [Tooltip("Optional direct reference to GameTimer (auto-finds if unassigned).")]
+    [SerializeField] private GameTimer gameTimer;
+
+    [Tooltip("Default text color when timer > 30 seconds.")]
+    [SerializeField] private Color normalTimerColor = Color.white;
+
+    [Tooltip("Warning text color when timer <= 30 seconds.")]
+    [SerializeField] private Color warningTimerColor = Color.red;
 
     private SaboteurEnergy localEnergy;
     private SaboteurController localController;
@@ -77,6 +85,7 @@ public class SaboteurHUD : MonoBehaviour
         FindLocalSaboteur();
         SubscribeCameraEvents();
         UpdateUI();
+        UpdateCameraSelectorDisplay();
     }
 
     private void OnDisable()
@@ -91,10 +100,21 @@ public class SaboteurHUD : MonoBehaviour
         SubscribeCameraEvents();
         UpdateUI();
         UpdateCameraSelectorDisplay();
+
+        if (gameTimer == null)
+        {
+            gameTimer = FindFirstObjectByType<GameTimer>();
+        }
     }
 
     private void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.IsGameOver())
+        {
+            gameObject.SetActive(false);
+            return;
+        }
+
         if (localEnergy == null || localController == null)
         {
             FindLocalSaboteur();
@@ -109,25 +129,26 @@ public class SaboteurHUD : MonoBehaviour
         UpdateUI();
         UpdateTacticalHUD();
         UpdateAbilityBarHUD();
+        UpdateTimer();
     }
 
     private void BindButtonListeners()
     {
         if (findRunnerButton != null)
         {
-            findRunnerButton.onClick.RemoveListener(OnFindRunnerClicked);
+            findRunnerButton.onClick.RemoveAllListeners();
             findRunnerButton.onClick.AddListener(OnFindRunnerClicked);
         }
 
         if (previousCameraButton != null)
         {
-            previousCameraButton.onClick.RemoveListener(OnPreviousCameraClicked);
+            previousCameraButton.onClick.RemoveAllListeners();
             previousCameraButton.onClick.AddListener(OnPreviousCameraClicked);
         }
 
         if (nextCameraButton != null)
         {
-            nextCameraButton.onClick.RemoveListener(OnNextCameraClicked);
+            nextCameraButton.onClick.RemoveAllListeners();
             nextCameraButton.onClick.AddListener(OnNextCameraClicked);
         }
 
@@ -138,7 +159,7 @@ public class SaboteurHUD : MonoBehaviour
                 if (cameraButtons[i] != null)
                 {
                     int index = i;
-                    cameraButtons[i].onClick.RemoveListener(() => OnCameraSelectClicked(index));
+                    cameraButtons[i].onClick.RemoveAllListeners();
                     cameraButtons[i].onClick.AddListener(() => OnCameraSelectClicked(index));
                 }
             }
@@ -146,25 +167,25 @@ public class SaboteurHUD : MonoBehaviour
 
         if (explosionButton != null)
         {
-            explosionButton.onClick.RemoveListener(OnExplosionClicked);
+            explosionButton.onClick.RemoveAllListeners();
             explosionButton.onClick.AddListener(OnExplosionClicked);
         }
 
         if (boulderButton != null)
         {
-            boulderButton.onClick.RemoveListener(OnBoulderClicked);
+            boulderButton.onClick.RemoveAllListeners();
             boulderButton.onClick.AddListener(OnBoulderClicked);
         }
 
         if (pushBlastButton != null)
         {
-            pushBlastButton.onClick.RemoveListener(OnPushBlastClicked);
+            pushBlastButton.onClick.RemoveAllListeners();
             pushBlastButton.onClick.AddListener(OnPushBlastClicked);
         }
 
         if (triggerBombButton != null)
         {
-            triggerBombButton.onClick.RemoveListener(OnTriggerBombClicked);
+            triggerBombButton.onClick.RemoveAllListeners();
             triggerBombButton.onClick.AddListener(OnTriggerBombClicked);
         }
     }
@@ -286,12 +307,57 @@ public class SaboteurHUD : MonoBehaviour
         flickerCoroutine = null;
     }
 
+    private float nextSaboteurSearchTime = 0f;
+
+    private int prevEnergyInt = -1;
+    private float prevMaxEnergy = -1f;
+
+    private int prevFindCdInt = -999;
+    private bool prevFindOnCooldown = false;
+    private int prevRecBlinkState = -1;
+
+    private int prevCamIndex = -1;
+    private int prevTotalCams = -1;
+
+    private bool prevCooldownActive = false;
+    private int prevCooldownCount = -999;
+    private bool prevBombUsed = false;
+
+    private bool prevCanExplosion = false;
+    private bool prevCanBoulder = false;
+    private bool prevCanPush = false;
+    private bool prevCanBomb = false;
+
     private void FindLocalSaboteur()
     {
+        if (Time.time < nextSaboteurSearchTime)
+            return;
+
+        nextSaboteurSearchTime = Time.time + 0.5f;
+
+        if (Unity.Netcode.NetworkManager.Singleton != null &&
+            Unity.Netcode.NetworkManager.Singleton.LocalClient != null &&
+            Unity.Netcode.NetworkManager.Singleton.LocalClient.PlayerObject != null)
+        {
+            NetworkPlayerRole role = Unity.Netcode.NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<NetworkPlayerRole>();
+            if (role != null && role.IsSaboteur())
+            {
+                localEnergy = role.GetComponent<SaboteurEnergy>();
+                localController = role.GetComponent<SaboteurController>();
+
+                if (localEnergy != null && energyBar != null)
+                {
+                    energyBar.maxValue = localEnergy.GetMaxEnergy();
+                    prevMaxEnergy = energyBar.maxValue;
+                }
+                return;
+            }
+        }
+
         NetworkPlayerRole[] players = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
         foreach (NetworkPlayerRole player in players)
         {
-            if (!player.IsOwner || !player.IsSaboteur())
+            if (player == null || !player.IsOwner || !player.IsSaboteur())
             {
                 continue;
             }
@@ -302,6 +368,7 @@ public class SaboteurHUD : MonoBehaviour
             if (localEnergy != null && energyBar != null)
             {
                 energyBar.maxValue = localEnergy.GetMaxEnergy();
+                prevMaxEnergy = energyBar.maxValue;
             }
             return;
         }
@@ -311,13 +378,14 @@ public class SaboteurHUD : MonoBehaviour
             SaboteurEnergy[] energies = FindObjectsByType<SaboteurEnergy>(FindObjectsSortMode.None);
             foreach (SaboteurEnergy energy in energies)
             {
-                if (!energy.IsSpawned || energy.IsOwner)
+                if (energy != null && (!energy.IsSpawned || energy.IsOwner))
                 {
                     localEnergy = energy;
                     localController = energy.GetComponent<SaboteurController>();
                     if (energyBar != null)
                     {
                         energyBar.maxValue = localEnergy.GetMaxEnergy();
+                        prevMaxEnergy = energyBar.maxValue;
                     }
                     return;
                 }
@@ -332,66 +400,80 @@ public class SaboteurHUD : MonoBehaviour
 
         float current = localEnergy.GetCurrentEnergy();
         float max = localEnergy.GetMaxEnergy();
+        int currentInt = Mathf.FloorToInt(current);
 
         if (energyBar != null)
         {
-            if (energyBar.maxValue != max)
+            if (Mathf.Abs(prevMaxEnergy - max) > 0.01f)
             {
+                prevMaxEnergy = max;
                 energyBar.maxValue = max;
             }
             energyBar.value = current;
         }
 
-        if (energyText != null)
+        if (energyText != null && currentInt != prevEnergyInt)
         {
-            energyText.text = $"{Mathf.FloorToInt(current)} / {Mathf.FloorToInt(max)}";
+            prevEnergyInt = currentInt;
+            energyText.text = currentInt.ToString();
         }
     }
 
     private void UpdateTacticalHUD()
     {
-        // Update Find Runner Prompt & Cooldown
+
         if (cameraSwitcher != null)
         {
             float cd = cameraSwitcher.FindCooldownRemaining;
             bool onCooldown = cd > 0.05f;
+            int cdTenths = Mathf.CeilToInt(cd * 10f);
 
-            if (findRunnerPrompt != null)
+            if (onCooldown != prevFindOnCooldown || (onCooldown && cdTenths != prevFindCdInt))
             {
-                if (onCooldown)
+                prevFindOnCooldown = onCooldown;
+                prevFindCdInt = cdTenths;
+
+                if (findRunnerPrompt != null)
                 {
-                    findRunnerPrompt.text = $"[F] FIND RUNNER ({cd:F1}s)";
-                    findRunnerPrompt.color = new Color(0.6f, 0.6f, 0.6f, 0.7f);
+                    if (onCooldown)
+                    {
+                        findRunnerPrompt.text = $"[F] FIND RUNNER ({cd:F1}s)";
+                        findRunnerPrompt.color = new Color(0.6f, 0.6f, 0.6f, 0.7f);
+                    }
+                    else
+                    {
+                        findRunnerPrompt.text = "[F] FIND RUNNER";
+                        findRunnerPrompt.color = new Color(0.2f, 1f, 0.6f, 1f);
+                    }
                 }
-                else
+
+                if (findRunnerCooldownText != null)
                 {
-                    findRunnerPrompt.text = "[F] FIND RUNNER";
-                    findRunnerPrompt.color = new Color(0.2f, 1f, 0.6f, 1f);
+                    findRunnerCooldownText.text = onCooldown ? $"{cd:F1}s" : "";
                 }
-            }
 
-            if (findRunnerCooldownText != null)
-            {
-                findRunnerCooldownText.text = onCooldown ? $"{cd:F1}s" : "";
-            }
-
-            if (findRunnerButton != null)
-            {
-                findRunnerButton.interactable = !onCooldown;
+                if (findRunnerButton != null)
+                {
+                    findRunnerButton.interactable = !onCooldown;
+                }
             }
         }
 
-        // Blinking REC Indicator
-        float blinkAlpha = (Time.time % 1.2f) < 0.8f ? 1f : 0.15f;
-
-        if (recIndicatorText != null)
+        int blinkState = (Time.time % 1.2f) < 0.8f ? 1 : 0;
+        if (blinkState != prevRecBlinkState)
         {
-            recIndicatorText.color = new Color(1f, 0.2f, 0.2f, blinkAlpha);
-        }
+            prevRecBlinkState = blinkState;
+            float blinkAlpha = blinkState == 1 ? 1f : 0.15f;
 
-        if (recIndicator != null && recIndicatorText == null)
-        {
-            recIndicator.SetActive((Time.time % 1.2f) < 0.8f);
+            if (recIndicatorText != null)
+            {
+                recIndicatorText.color = new Color(1f, 0.2f, 0.2f, blinkAlpha);
+            }
+
+            if (recIndicator != null && recIndicatorText == null)
+            {
+                recIndicator.SetActive(blinkState == 1);
+            }
         }
     }
 
@@ -402,19 +484,24 @@ public class SaboteurHUD : MonoBehaviour
         int currentCam = cameraSwitcher.CurrentCameraIndex + 1;
         int totalCams = cameraSwitcher.TotalCameras;
 
-        if (currentCameraText != null)
+        if (currentCam != prevCamIndex || totalCams != prevTotalCams)
         {
-            currentCameraText.text = totalCams > 0 ? $"CAM {currentCam:D2} / {totalCams:D2}" : $"CAM {currentCam:D2}";
-        }
+            prevCamIndex = currentCam;
+            prevTotalCams = totalCams;
 
-        if (cameraButtons != null)
-        {
-            for (int i = 0; i < cameraButtons.Length; i++)
+            if (currentCameraText != null)
             {
-                if (cameraButtons[i] != null)
+                currentCameraText.text = totalCams > 0 ? $"CAM {currentCam:D2} / {totalCams:D2}" : $"CAM {currentCam:D2}";
+            }
+
+            if (cameraButtons != null)
+            {
+                for (int i = 0; i < cameraButtons.Length; i++)
                 {
-                    // Highlight active camera button if desired
-                    cameraButtons[i].interactable = (i != cameraSwitcher.CurrentCameraIndex);
+                    if (cameraButtons[i] != null)
+                    {
+                        cameraButtons[i].interactable = (i != cameraSwitcher.CurrentCameraIndex);
+                    }
                 }
             }
         }
@@ -427,51 +514,98 @@ public class SaboteurHUD : MonoBehaviour
 
         SaboteurAbilityManager abilityMgr = localController.AbilityManager;
         float remainingCooldown = abilityMgr != null ? abilityMgr.GetCooldownRemaining() : 0f;
-        bool globalReady = abilityMgr != null && abilityMgr.CanUseAbility();
+        bool cooldownActive = remainingCooldown > 0.05f;
+        bool globalReady = abilityMgr != null && abilityMgr.CanUseAbility() && !cooldownActive;
         float currentEnergy = localEnergy != null ? localEnergy.GetCurrentEnergy() : 100f;
 
-        // Global Cooldown
-        if (globalCooldownBar != null)
+        int cooldownCount = Mathf.CeilToInt(remainingCooldown);
+        bool bombUsed = localController.TriggerBombAbility != null && localController.TriggerBombAbility.HasUsedThisRound;
+
+        if (cooldownActive != prevCooldownActive || cooldownCount != prevCooldownCount || bombUsed != prevBombUsed)
         {
-            globalCooldownBar.value = remainingCooldown;
+            prevCooldownActive = cooldownActive;
+            prevCooldownCount = cooldownCount;
+            prevBombUsed = bombUsed;
+
+            string countdownStr = cooldownActive ? cooldownCount.ToString() : "";
+
+            if (explosionCooldownPanel != null)
+            {
+                explosionCooldownPanel.SetActive(cooldownActive);
+            }
+            if (explosionCooldownText != null)
+            {
+                explosionCooldownText.text = countdownStr;
+            }
+
+            if (boulderCooldownPanel != null)
+            {
+                boulderCooldownPanel.SetActive(cooldownActive);
+            }
+            if (boulderCooldownText != null)
+            {
+                boulderCooldownText.text = countdownStr;
+            }
+
+            if (pushBlastCooldownPanel != null)
+            {
+                pushBlastCooldownPanel.SetActive(false);
+            }
+            if (pushBlastCooldownText != null)
+            {
+                pushBlastCooldownText.text = "";
+            }
+
+            if (triggerBombCooldownPanel != null)
+            {
+                triggerBombCooldownPanel.SetActive(cooldownActive || bombUsed);
+            }
+            if (triggerBombCooldownText != null)
+            {
+                if (bombUsed)
+                {
+                    triggerBombCooldownText.text = "USED";
+                }
+                else
+                {
+                    triggerBombCooldownText.text = countdownStr;
+                }
+            }
         }
 
-        if (globalCooldownText != null)
-        {
-            globalCooldownText.text = remainingCooldown > 0.05f ? $"{remainingCooldown:F1}s" : "READY";
-        }
+        float explosionCost = localController.ExplosionAbility != null ? localController.ExplosionAbility.EnergyCost : 25f;
+        float boulderCost = localController.BoulderAbility != null ? localController.BoulderAbility.EnergyCost : 30f;
+        float pushCost = localController.PushBlastAbility != null ? localController.PushBlastAbility.EnergyCost : 20f;
+        float bombCost = localController.TriggerBombAbility != null ? localController.TriggerBombAbility.EnergyCost : 20f;
 
-        // 1. Explosion Ability
-        float explosionCost = 25f;
         bool canExplosion = globalReady && currentEnergy >= explosionCost;
-        if (explosionButton != null) explosionButton.interactable = canExplosion;
-        if (explosionCostText != null) explosionCostText.text = $"{explosionCost:F0}";
-        if (explosionCooldownOverlay != null) explosionCooldownOverlay.fillAmount = globalReady ? 0f : (remainingCooldown / 1f);
-        if (explosionCooldownText != null) explosionCooldownText.text = remainingCooldown > 0.05f ? $"{remainingCooldown:F1}s" : "";
+        if (canExplosion != prevCanExplosion)
+        {
+            prevCanExplosion = canExplosion;
+            if (explosionButton != null) explosionButton.interactable = canExplosion;
+        }
 
-        // 2. Boulder Ability
-        float boulderCost = 30f;
         bool canBoulder = globalReady && currentEnergy >= boulderCost;
-        if (boulderButton != null) boulderButton.interactable = canBoulder;
-        if (boulderCostText != null) boulderCostText.text = $"{boulderCost:F0}";
-        if (boulderCooldownOverlay != null) boulderCooldownOverlay.fillAmount = globalReady ? 0f : (remainingCooldown / 1f);
-        if (boulderCooldownText != null) boulderCooldownText.text = remainingCooldown > 0.05f ? $"{remainingCooldown:F1}s" : "";
+        if (canBoulder != prevCanBoulder)
+        {
+            prevCanBoulder = canBoulder;
+            if (boulderButton != null) boulderButton.interactable = canBoulder;
+        }
 
-        // 3. Push Blast Ability
-        float pushCost = 20f;
-        bool canPush = globalReady && currentEnergy >= pushCost;
-        if (pushBlastButton != null) pushBlastButton.interactable = canPush;
-        if (pushBlastCostText != null) pushBlastCostText.text = $"{pushCost:F0}";
-        if (pushBlastCooldownOverlay != null) pushBlastCooldownOverlay.fillAmount = globalReady ? 0f : (remainingCooldown / 1f);
-        if (pushBlastCooldownText != null) pushBlastCooldownText.text = remainingCooldown > 0.05f ? $"{remainingCooldown:F1}s" : "";
+        bool pushEnabled = localController.PushBlastAbility != null && localController.PushBlastAbility.IsAbilityEnabled;
+        bool canPush = pushEnabled && globalReady && currentEnergy >= pushCost;
+        if (canPush != prevCanPush)
+        {
+            prevCanPush = canPush;
+            if (pushBlastButton != null) pushBlastButton.interactable = canPush;
+        }
 
-        // 4. Trigger Bomb Ability
-        float bombCost = 35f;
-        bool canBomb = globalReady && currentEnergy >= bombCost;
-        if (triggerBombButton != null) triggerBombButton.interactable = canBomb;
-        if (triggerBombCostText != null) triggerBombCostText.text = $"{bombCost:F0}";
-        if (triggerBombCooldownOverlay != null) triggerBombCooldownOverlay.fillAmount = globalReady ? 0f : (remainingCooldown / 1f);
-        if (triggerBombCooldownText != null) triggerBombCooldownText.text = remainingCooldown > 0.05f ? $"{remainingCooldown:F1}s" : "";
+        bool canBomb = globalReady && currentEnergy >= bombCost && !bombUsed;
+        if (canBomb != prevCanBomb)
+        {
+            prevCanBomb = canBomb;
+            if (triggerBombButton != null) triggerBombButton.interactable = canBomb;
+        }
     }
 
     public void OnFindRunnerClicked()
@@ -524,10 +658,7 @@ public class SaboteurHUD : MonoBehaviour
 
     public void OnPushBlastClicked()
     {
-        if (localController != null)
-        {
-            localController.TriggerPushBlast();
-        }
+
     }
 
     public void OnTriggerBombClicked()
@@ -535,6 +666,40 @@ public class SaboteurHUD : MonoBehaviour
         if (localController != null)
         {
             localController.OnTriggerBombAbility();
+        }
+    }
+
+    private int prevTimerSeconds = -999;
+    private bool prevTimerWarning = false;
+
+    private void UpdateTimer()
+    {
+        if (timerText == null)
+            return;
+
+        if (gameTimer == null)
+        {
+            gameTimer = FindFirstObjectByType<GameTimer>();
+            if (gameTimer == null)
+                return;
+        }
+
+        float time = Mathf.Max(gameTimer.GetRemainingTime(), 0f);
+        int totalSeconds = Mathf.FloorToInt(time);
+        bool isWarning = totalSeconds <= 30;
+
+        if (totalSeconds != prevTimerSeconds)
+        {
+            prevTimerSeconds = totalSeconds;
+            int minutes = totalSeconds / 60;
+            int seconds = totalSeconds % 60;
+            timerText.text = $"{minutes:00}:{seconds:00}";
+        }
+
+        if (isWarning != prevTimerWarning)
+        {
+            prevTimerWarning = isWarning;
+            timerText.color = isWarning ? warningTimerColor : normalTimerColor;
         }
     }
 }

@@ -31,7 +31,7 @@ namespace Digger.Modules.Core.Sources.TerrainInterface
             }
             
             Utils.Profiler.BeginSample("VoxelChunk.GetNormals");
-            var size = digger.SizeVox + 2; // we take heights more then chunk size
+            var size = digger.SizeVox + 2; 
             normalArray = new float3[size * size];
 
             Utils.Profiler.BeginSample("VoxelChunk.GetNormals>Loop");

@@ -19,7 +19,7 @@ namespace Digger
             diggerMaster = FindObjectOfType<DiggerMaster>();
         }
 
-        // Simple Update showing how to use TextureDetector.GetTextureIndex method
+        
         protected void Update()
         {
             if (Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, 500, 1 << diggerMaster.Layer))
@@ -30,12 +30,12 @@ namespace Digger
             }
         }
 
-        /// <summary>
-        /// Convert a given RaycastHit to a texture index
-        /// </summary>
-        /// <param name="hit">Physics RaycastHit used to determine terrain location</param>
-        /// <param name="hitDiggerObjects">Has hit digger objects</param>
-        /// <returns></returns>
+        
+        
+        
+        
+        
+        
         public static int GetTextureIndex(RaycastHit hit, out Terrain terrain)
         {
             var chunk = hit.collider.GetComponent<ChunkObject>();
@@ -86,20 +86,20 @@ namespace Digger
             return uvs[baseVertexIndex];
         }
 
-        /// <summary>Get number of textures added to the terrain</summary>
-        /// <param name="worldPos"></param>
-        /// <param name="terrain">Terrain to check textures</param>
-        /// <returns>Array containing the relative mix of textures on the main terrain at this world position.</returns>
+        
+        
+        
+        
         public static float[] GetTextureMix(Vector3 worldPos, Terrain terrain)
         {
             var terrainData = terrain.terrainData;
             var terrainPos = terrain.transform.position;
-            // calculate which splat map cell the worldPos falls within (ignoring y)
+            
             int mapX = (int)(((worldPos.x - terrainPos.x) / terrainData.size.x) * terrainData.alphamapWidth);
             int mapZ = (int)(((worldPos.z - terrainPos.z) / terrainData.size.z) * terrainData.alphamapHeight);
-            // get the splat data for this cell as a 1x1xN 3d array (where N = number of textures)
+            
             float[,,] splatmapData = terrainData.GetAlphamaps(mapX, mapZ, 1, 1);
-            // extract the 3D array data to a 1D array:
+            
             float[] cellMix = new float[splatmapData.GetUpperBound(2) + 1];
             for (int n = 0; n < cellMix.Length; n++)
             {
@@ -108,16 +108,16 @@ namespace Digger
             return cellMix;
         }
 
-        /// <summary> Get most dominant texture given a world position on a terrain </summary>
-        /// <param name="worldPos"></param>
-        /// <param name="terrain">Terrain to check textures</param>
-        /// <returns>Zero-based index of the most dominant texture on the main terrain at this world position.</returns>
+        
+        
+        
+        
         public static int GetTerrainTextureIndex(Vector3 worldPos, Terrain terrain)
         {
             float[] mix = GetTextureMix(worldPos, terrain);
             float maxMix = 0;
             int maxIndex = 0;
-            // loop through each mix value and find the maximum
+            
             for (int n = 0; n < mix.Length; n++)
             {
                 if (mix[n] > maxMix)

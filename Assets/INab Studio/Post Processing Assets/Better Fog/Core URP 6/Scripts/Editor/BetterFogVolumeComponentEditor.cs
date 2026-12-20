@@ -11,7 +11,7 @@ namespace INab.BetterFog.URP
     [CustomEditor(typeof(INab.BetterFog.URP.BetterFogVolumeComponent))]
     public class BetterFogVolumeComponentEditor : VolumeComponentEditor
     {
-        // FogParameters
+        
         SerializedDataParameter _FogIntensity;
         SerializedDataParameter _EnergyLoss;
         SerializedDataParameter _FogColor;
@@ -49,7 +49,7 @@ namespace INab.BetterFog.URP
         SerializedDataParameter _NoiseSpeed1;
         SerializedDataParameter _NoiseTimeScale1;
 
-        // SSMSParameters
+        
         SerializedDataParameter _UseSSMS;
         SerializedDataParameter _Threshold;
         SerializedDataParameter _SoftKnee;
@@ -102,7 +102,7 @@ namespace INab.BetterFog.URP
             _NoiseSpeed1 = Unpack(o.Find(x => x._NoiseSpeed1));
             _NoiseTimeScale1 = Unpack(o.Find(x => x._NoiseTimeScale1));
 
-            // SSMSParameters
+            
             _UseSSMS = Unpack(o.Find(x => x._UseSSMS));
             _Threshold = Unpack(o.Find(x => x._Threshold));
             _SoftKnee = Unpack(o.Find(x => x._SoftKnee));
@@ -237,14 +237,14 @@ namespace INab.BetterFog.URP
             EditorGUILayout.LabelField("Screen Space Multiple Scattering", BetterFogUtility.centeredBoldLabel);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                // SSMSParameters
+                
                 PropertyField(_UseSSMS);
 
                 if (!_UseSSMS.value.boolValue)
                 {
-                    //EditorGUILayout.Space();
-                    //EditorGUILayout.HelpBox("SSMS is ", MessageType.Info);
-                    //EditorGUILayout.Space();
+                    
+                    
+                    
                 }
                 else
                 {

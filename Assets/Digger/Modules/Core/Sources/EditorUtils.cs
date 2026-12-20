@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System;
 using System.Linq;
 using UnityEditor;
@@ -64,7 +64,7 @@ namespace Digger.Modules.Core.Sources
 
             if (textures != null && textures.Length != 0) {
                 var columns = Mathf.Max((int)(EditorGUIUtility.currentViewWidth - 150) / approxSize, 1);
-                // ReSharper disable once PossibleLossOfFraction
+                
                 var rows = Mathf.Max((int)Mathf.Ceil((textures.Length + columns - 1) / columns), 1);
                 var r = GUILayoutUtility.GetAspectRect(columns / (float)rows);
 

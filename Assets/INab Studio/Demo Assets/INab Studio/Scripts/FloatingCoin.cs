@@ -19,10 +19,10 @@ namespace INab.Demo
 
         private void Update()
         {
-            // Rotate the coin
+            
             transform.Rotate(Vector3.up, rotationSpeed * Time.deltaTime, Space.World);
 
-            // Float the coin up and down
+            
             Vector3 newPosition = startPosition + new Vector3(0f, Mathf.Sin(Time.time * floatSpeed) * floatHeight, 0f);
             transform.position = newPosition;
         }

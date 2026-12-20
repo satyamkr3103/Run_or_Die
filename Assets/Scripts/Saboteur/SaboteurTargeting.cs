@@ -12,45 +12,102 @@ public class SaboteurTargeting : NetworkBehaviour
     [SerializeField] private float cursorSize = 24f;
     [SerializeField] private float groundMarkerRadius = 1.2f;
 
+    [Header("Restriction Zone Target Colors")]
+    [Tooltip("Color when targeting inside restriction zone (Blocked for Saboteur / Safe for Runner).")]
+    [SerializeField] private Color insideRestrictionColor = new Color(1f, 0.2f, 0.2f, 0.95f);
+
+    [Tooltip("Color when targeting outside restriction zone (Attackable for Saboteur / Threat for Runner).")]
+    [SerializeField] private Color outsideRestrictionColor = new Color(0.2f, 1f, 0.35f, 0.95f);
+
+    [Header("Target Visual Floating / Bobbing")]
+    [Tooltip("Base height offset for target visual above the ground.")]
+    [SerializeField] private float baseHeightOffset = 0.15f;
+
+    [Tooltip("Vertical bobbing amplitude (up and down distance).")]
+    [SerializeField] private float bobHeight = 0.18f;
+
+    [Tooltip("Speed of the floating / bobbing oscillation.")]
+    [SerializeField] private float bobSpeed = 3.5f;
+
+    [Header("Network Synchronization")]
+    [Tooltip("Minimum distance change in meters required to trigger network synchronization of the target position.")]
+    [SerializeField] private float targetPositionSyncThreshold = 0.25f;
+
+    [Tooltip("Minimum time interval in seconds between target position network updates.")]
+    [SerializeField] private float targetSyncInterval = 0.055f;
+
+    [Tooltip("Interpolation speed for the target marker smoothly following network updates on remote clients.")]
+    [SerializeField] private float markerFollowSpeed = 18f;
+
+    private static readonly System.Collections.Generic.Dictionary<int, bool> surfaceLookupCache = new System.Collections.Generic.Dictionary<int, bool>(64);
+
+    private readonly NetworkVariable<Vector3> netTargetPosition =
+        new NetworkVariable<Vector3>(
+            Vector3.zero,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner
+        );
+
+    private readonly NetworkVariable<bool> netHasValidTarget =
+        new NetworkVariable<bool>(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner
+        );
+
     private SaboteurCameraSwitcher cameraSwitcher;
     private NetworkPlayerRole playerRole;
+    private SaboteurAbilityRestriction cachedRestriction;
 
     private GameObject targetMarker;
     private LineRenderer markerLineRenderer;
+    private Renderer[] cachedMarkerRenderers;
+    private MaterialPropertyBlock targetPropBlock;
+    private Color lastAppliedColor = Color.clear;
+    private Color currentActiveCursorColor = new Color(1f, 0.25f, 0.2f, 0.9f);
+
     private Vector3 currentTargetPosition;
     private bool hasValidTarget;
     private bool initialized;
     private Texture2D cursorTexture;
 
+    private static readonly RaycastHit[] raycastHitBuffer = new RaycastHit[16];
+    private Vector3 lastSyncedTargetPosition = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+    private bool lastSyncedHasValidTarget = false;
+    private float lastTargetSyncTime = 0f;
+
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
-        if (!IsOwner)
-        {
-            enabled = false;
-            return;
-        }
-
         playerRole = GetComponent<NetworkPlayerRole>();
 
-        if (playerRole == null)
+        if (IsOwner)
         {
-            enabled = false;
-            return;
-        }
+            if (playerRole == null)
+            {
+                enabled = false;
+                return;
+            }
 
-        playerRole.Role.OnValueChanged += OnRoleChanged;
-        ApplyRole(playerRole.Role.Value);
+            playerRole.Role.OnValueChanged += OnRoleChanged;
+            ApplyRole(playerRole.Role.Value);
+        }
+        else
+        {
+
+            CreateTargetMarker();
+        }
     }
 
     public override void OnNetworkDespawn()
     {
-        if (playerRole != null)
+        if (IsOwner && playerRole != null)
         {
             playerRole.Role.OnValueChanged -= OnRoleChanged;
         }
 
+        surfaceLookupCache.Clear();
         DestroyTargetMarker();
         base.OnNetworkDespawn();
     }
@@ -96,9 +153,14 @@ public class SaboteurTargeting : NetworkBehaviour
 
     private void CreateTargetMarker()
     {
+        if (targetMarker != null)
+            return;
+
         if (targetPrefab != null)
         {
             targetMarker = Instantiate(targetPrefab);
+            cachedMarkerRenderers = targetMarker.GetComponentsInChildren<Renderer>(true);
+            lastAppliedColor = Color.clear;
             targetMarker.SetActive(false);
             return;
         }
@@ -120,13 +182,13 @@ public class SaboteurTargeting : NetworkBehaviour
         if (unlitShader != null)
         {
             Material mat = new Material(unlitShader);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", cursorColor);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", cursorColor);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", outsideRestrictionColor);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", outsideRestrictionColor);
             markerLineRenderer.material = mat;
         }
 
-        markerLineRenderer.startColor = cursorColor;
-        markerLineRenderer.endColor = cursorColor;
+        markerLineRenderer.startColor = outsideRestrictionColor;
+        markerLineRenderer.endColor = outsideRestrictionColor;
 
         float angleStep = 360f / 32;
         for (int i = 0; i <= 32; i++)
@@ -137,6 +199,8 @@ public class SaboteurTargeting : NetworkBehaviour
             markerLineRenderer.SetPosition(i, new Vector3(x, 0.05f, z));
         }
 
+        cachedMarkerRenderers = targetMarker.GetComponentsInChildren<Renderer>(true);
+        lastAppliedColor = Color.clear;
         targetMarker.SetActive(false);
     }
 
@@ -145,6 +209,7 @@ public class SaboteurTargeting : NetworkBehaviour
         int size = 32;
         cursorTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
         Color clear = new Color(0, 0, 0, 0);
+        Color fill = Color.white;
 
         for (int y = 0; y < size; y++)
         {
@@ -159,8 +224,8 @@ public class SaboteurTargeting : NetworkBehaviour
         {
             if (Mathf.Abs(i - mid) > 3)
             {
-                cursorTexture.SetPixel(mid, i, cursorColor);
-                cursorTexture.SetPixel(i, mid, cursorColor);
+                cursorTexture.SetPixel(mid, i, fill);
+                cursorTexture.SetPixel(i, mid, fill);
             }
         }
 
@@ -168,88 +233,288 @@ public class SaboteurTargeting : NetworkBehaviour
         {
             for (int y = -1; y <= 1; y++)
             {
-                cursorTexture.SetPixel(mid + x, mid + y, cursorColor);
+                cursorTexture.SetPixel(mid + x, mid + y, fill);
             }
         }
 
         int bSize = 6;
         for (int i = 0; i < bSize; i++)
         {
-            cursorTexture.SetPixel(4 + i, 4, cursorColor);
-            cursorTexture.SetPixel(4, 4 + i, cursorColor);
+            cursorTexture.SetPixel(4 + i, 4, fill);
+            cursorTexture.SetPixel(4, 4 + i, fill);
 
-            cursorTexture.SetPixel(size - 5 - i, 4, cursorColor);
-            cursorTexture.SetPixel(size - 5, 4 + i, cursorColor);
+            cursorTexture.SetPixel(size - 5 - i, 4, fill);
+            cursorTexture.SetPixel(size - 5, 4 + i, fill);
 
-            cursorTexture.SetPixel(4 + i, size - 5, cursorColor);
-            cursorTexture.SetPixel(4, size - 5 - i, cursorColor);
+            cursorTexture.SetPixel(4 + i, size - 5, fill);
+            cursorTexture.SetPixel(4, size - 5 - i, fill);
 
-            cursorTexture.SetPixel(size - 5 - i, size - 5, cursorColor);
-            cursorTexture.SetPixel(size - 5, size - 5 - i, cursorColor);
+            cursorTexture.SetPixel(size - 5 - i, size - 5, fill);
+            cursorTexture.SetPixel(size - 5, size - 5 - i, fill);
         }
 
         cursorTexture.Apply();
     }
 
-    private void Update()
+    private bool IsTargetInRestrictionZone(Vector3 targetPos)
     {
-        if (!initialized)
-            return;
+        if (cachedRestriction == null)
+        {
+            cachedRestriction = GetComponent<SaboteurAbilityRestriction>() ?? FindFirstObjectByType<SaboteurAbilityRestriction>();
+        }
 
-        UpdateTarget();
+        if (cachedRestriction != null)
+        {
+            return cachedRestriction.IsTargetInsideDenialRadius(targetPos);
+        }
+
+        NetworkPlayerRole[] allRoles = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
+        for (int i = 0; i < allRoles.Length; i++)
+        {
+            if (allRoles[i] != null && allRoles[i].IsRunner())
+            {
+                Vector3 runnerPos = allRoles[i].transform.position;
+                float dx = targetPos.x - runnerPos.x;
+                float dz = targetPos.z - runnerPos.z;
+                return (dx * dx + dz * dz) <= (10f * 10f);
+            }
+        }
+
+        return false;
     }
 
-    private void UpdateTarget()
+    private void ApplyTargetColor(Color color)
     {
+        if (targetMarker == null) return;
+
+        if (color == lastAppliedColor) return;
+        lastAppliedColor = color;
+
+        if (targetPropBlock == null) targetPropBlock = new MaterialPropertyBlock();
+
+        if (cachedMarkerRenderers == null || cachedMarkerRenderers.Length == 0)
+        {
+            cachedMarkerRenderers = targetMarker.GetComponentsInChildren<Renderer>(true);
+        }
+
+        for (int i = 0; i < cachedMarkerRenderers.Length; i++)
+        {
+            Renderer r = cachedMarkerRenderers[i];
+            if (r == null) continue;
+
+            if (r is LineRenderer lr)
+            {
+                lr.startColor = color;
+                lr.endColor = color;
+            }
+
+            r.GetPropertyBlock(targetPropBlock);
+            targetPropBlock.SetColor("_BaseColor", color);
+            targetPropBlock.SetColor("_Color", color);
+            targetPropBlock.SetColor("_EmissionColor", color * 1.5f);
+            r.SetPropertyBlock(targetPropBlock);
+
+            if (r.materials != null)
+            {
+                for (int m = 0; m < r.materials.Length; m++)
+                {
+                    Material mat = r.materials[m];
+                    if (mat != null)
+                    {
+                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+                        if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+                        if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", color * 1.5f);
+                    }
+                }
+            }
+        }
+    }
+
+    private void Update()
+    {
+        if (IsOwner)
+        {
+            if (!initialized)
+                return;
+
+            if (playerRole != null && playerRole.IsSaboteur())
+            {
+                if (Cursor.lockState != CursorLockMode.None)
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                }
+                if (!Cursor.visible)
+                {
+                    Cursor.visible = true;
+                }
+            }
+
+            UpdateOwnerTarget();
+        }
+        else
+        {
+            UpdateNonOwnerTargetVisual();
+        }
+    }
+
+    private void UpdateOwnerTarget()
+    {
+        if (cameraSwitcher == null)
+        {
+            cameraSwitcher = FindFirstObjectByType<SaboteurCameraSwitcher>();
+        }
+
         Camera currentCamera = cameraSwitcher != null ? cameraSwitcher.CurrentCamera : null;
 
         if (currentCamera == null || Mouse.current == null)
         {
             HideTargetMarker();
             hasValidTarget = false;
+            SyncTargetNetworkState(Vector3.zero, false);
             return;
         }
 
         Ray ray = currentCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
-        RaycastHit[] hits = Physics.RaycastAll(ray, 1000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        int hitCount = Physics.RaycastNonAlloc(ray, raycastHitBuffer, 1000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
-        if (hits.Length > 0)
+        if (hitCount > 0)
         {
-            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-
+            float closestDistance = float.MaxValue;
+            RaycastHit closestHit = default;
             bool found = false;
-            for (int i = 0; i < hits.Length; i++)
-            {
-                RaycastHit hit = hits[i];
 
-                if (hit.collider.GetComponentInParent<SaboteurTargetSurface>() == null)
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit hit = raycastHitBuffer[i];
+                Collider col = hit.collider;
+                if (col == null) continue;
+
+                int colId = col.GetInstanceID();
+                if (!surfaceLookupCache.TryGetValue(colId, out bool isTargetSurface))
+                {
+                    isTargetSurface = col.GetComponentInParent<SaboteurTargetSurface>() != null;
+                    surfaceLookupCache[colId] = isTargetSurface;
+                }
+
+                if (!isTargetSurface)
                     continue;
 
-                currentTargetPosition = hit.point;
+                if (hit.distance < closestDistance)
+                {
+                    closestDistance = hit.distance;
+                    closestHit = hit;
+                    found = true;
+                }
+            }
+
+            if (found)
+            {
+                currentTargetPosition = closestHit.point;
                 hasValidTarget = true;
-                found = true;
+
+                bool isInside = IsTargetInRestrictionZone(currentTargetPosition);
+
+                Color currentColor = isInside ? insideRestrictionColor : outsideRestrictionColor;
+                currentActiveCursorColor = currentColor;
 
                 if (targetMarker != null)
                 {
-                    targetMarker.SetActive(true);
-                    targetMarker.transform.position = hit.point;
+                    if (!targetMarker.activeSelf)
+                    {
+                        targetMarker.SetActive(true);
+                    }
+
+                    float bob = baseHeightOffset + Mathf.Sin(Time.time * bobSpeed) * bobHeight;
+                    targetMarker.transform.position = closestHit.point + Vector3.up * bob;
 
                     float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.05f;
                     targetMarker.transform.localScale = Vector3.one * pulse;
-                }
-                break;
-            }
 
-            if (!found)
+                    ApplyTargetColor(currentColor);
+                }
+
+                SyncTargetNetworkState(currentTargetPosition, true);
+            }
+            else
             {
                 HideTargetMarker();
                 hasValidTarget = false;
+                SyncTargetNetworkState(Vector3.zero, false);
             }
         }
         else
         {
             HideTargetMarker();
             hasValidTarget = false;
+            SyncTargetNetworkState(Vector3.zero, false);
+        }
+    }
+
+    private void SyncTargetNetworkState(Vector3 targetPos, bool isValid)
+    {
+        if (!IsSpawned || !IsOwner)
+            return;
+
+        bool stateChanged = (isValid != lastSyncedHasValidTarget);
+        bool timeElapsed = (Time.time - lastTargetSyncTime) >= targetSyncInterval;
+        bool posChanged = isValid && timeElapsed && Vector3.Distance(targetPos, lastSyncedTargetPosition) >= targetPositionSyncThreshold;
+
+        if (stateChanged || posChanged)
+        {
+            netTargetPosition.Value = targetPos;
+            netHasValidTarget.Value = isValid;
+
+            lastSyncedTargetPosition = targetPos;
+            lastSyncedHasValidTarget = isValid;
+            lastTargetSyncTime = Time.time;
+        }
+    }
+
+    private void UpdateNonOwnerTargetVisual()
+    {
+        if (targetMarker == null)
+        {
+            CreateTargetMarker();
+            if (targetMarker == null)
+                return;
+        }
+
+        bool valid = netHasValidTarget.Value;
+        if (valid)
+        {
+            Vector3 targetPos = netTargetPosition.Value;
+            bool isInside = IsTargetInRestrictionZone(targetPos);
+
+            Color runnerColor = isInside ? outsideRestrictionColor : insideRestrictionColor;
+
+            float bob = baseHeightOffset + Mathf.Sin(Time.time * bobSpeed) * bobHeight;
+            Vector3 targetBobPos = targetPos + Vector3.up * bob;
+
+            if (!targetMarker.activeSelf)
+            {
+                targetMarker.SetActive(true);
+                targetMarker.transform.position = targetBobPos;
+            }
+            else
+            {
+                targetMarker.transform.position = Vector3.Lerp(
+                    targetMarker.transform.position,
+                    targetBobPos,
+                    Time.deltaTime * markerFollowSpeed
+                );
+            }
+
+            float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.05f;
+            targetMarker.transform.localScale = Vector3.one * pulse;
+
+            ApplyTargetColor(runnerColor);
+        }
+        else
+        {
+            if (targetMarker.activeSelf)
+            {
+                targetMarker.SetActive(false);
+            }
         }
     }
 
@@ -272,7 +537,7 @@ public class SaboteurTargeting : NetworkBehaviour
         );
 
         Color oldColor = GUI.color;
-        GUI.color = hasValidTarget ? cursorColor : new Color(cursorColor.r, cursorColor.g, cursorColor.b, 0.4f);
+        GUI.color = hasValidTarget ? currentActiveCursorColor : new Color(currentActiveCursorColor.r, currentActiveCursorColor.g, currentActiveCursorColor.b, 0.4f);
         GUI.DrawTexture(cursorRect, cursorTexture);
         GUI.color = oldColor;
     }
@@ -298,10 +563,13 @@ public class SaboteurTargeting : NetworkBehaviour
             Destroy(cursorTexture);
             cursorTexture = null;
         }
+
+        cachedMarkerRenderers = null;
+        lastAppliedColor = Color.clear;
     }
 
     public Vector3 GetTargetPosition()
     {
-        return currentTargetPosition;
+        return IsOwner ? currentTargetPosition : netTargetPosition.Value;
     }
 }

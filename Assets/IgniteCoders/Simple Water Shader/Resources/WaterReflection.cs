@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class WaterReflection : MonoBehaviour
 {
-    // referenses
+    
     Camera mainCamera;
     Camera reflectionCamera;
 
@@ -13,12 +13,12 @@ public class WaterReflection : MonoBehaviour
     [Tooltip("The texture used by the Water shader to display the reflection")]
     public RenderTexture outputTexture;
 
-    // parameters
+    
     public bool copyCameraParamerers;
     public float verticalOffset;
     private bool isReady;
 
-    // cache
+    
     private Transform mainCamTransform;
     private Transform reflectionCamTransform;
 
@@ -39,29 +39,29 @@ public class WaterReflection : MonoBehaviour
 
     private void RenderReflection()
     {
-        // take main camera directions and position world space
+        
         Vector3 cameraDirectionWorldSpace = mainCamTransform.forward;
         Vector3 cameraUpWorldSpace = mainCamTransform.up;
         Vector3 cameraPositionWorldSpace = mainCamTransform.position;
 
         cameraPositionWorldSpace.y += verticalOffset;
 
-        // transform direction and position by reflection plane
+        
         Vector3 cameraDirectionPlaneSpace = reflectionPlane.InverseTransformDirection(cameraDirectionWorldSpace);
         Vector3 cameraUpPlaneSpace = reflectionPlane.InverseTransformDirection(cameraUpWorldSpace);
         Vector3 cameraPositionPlaneSpace = reflectionPlane.InverseTransformPoint(cameraPositionWorldSpace);
 
-        // invert direction and position by reflection plane
+        
         cameraDirectionPlaneSpace.y *= -1;
         cameraUpPlaneSpace.y *= -1;
         cameraPositionPlaneSpace.y *= -1;
 
-        // transform direction and position from reflection plane local space to world space
+        
         cameraDirectionWorldSpace = reflectionPlane.TransformDirection(cameraDirectionPlaneSpace);
         cameraUpWorldSpace = reflectionPlane.TransformDirection(cameraUpPlaneSpace);
         cameraPositionWorldSpace = reflectionPlane.TransformPoint(cameraPositionPlaneSpace);
 
-        // apply direction and position to reflection camera
+        
         reflectionCamTransform.position = cameraPositionWorldSpace;
         reflectionCamTransform.LookAt(cameraPositionWorldSpace + cameraDirectionWorldSpace, cameraUpWorldSpace);
     }

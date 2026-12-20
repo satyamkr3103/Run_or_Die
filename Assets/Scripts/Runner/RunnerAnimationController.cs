@@ -40,6 +40,7 @@ public class RunnerAnimationController : NetworkBehaviour
     private static readonly int ArmLiftHash = Animator.StringToHash("ArmLift");
     private static readonly int ShootGrappleHash = Animator.StringToHash("ShootGrapple");
     private static readonly int HitHash = Animator.StringToHash("Hit");
+    private static readonly int WhistleHash = Animator.StringToHash("Whistle");
 
     private Rigidbody rb;
     private RunnerMovement movement;
@@ -73,6 +74,11 @@ public class RunnerAnimationController : NetworkBehaviour
     private bool isJumping;
     private float jumpTimer;
 
+    private float lastSpeedSyncTime = 0f;
+    private const float SpeedSyncInterval = 0.04f;
+    private Vector3 lastRemotePosition;
+    private float remoteSpeed;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -101,12 +107,16 @@ public class RunnerAnimationController : NetworkBehaviour
 
         if (movement != null)
         {
+            movement.OnJumped -= HandleJump;
             movement.OnJumped += HandleJump;
         }
 
         if (health != null)
         {
+            health.OnDied -= HandleDeath;
             health.OnDied += HandleDeath;
+            health.OnDamaged -= PlayHitReaction;
+            health.OnDamaged += PlayHitReaction;
         }
 
         if (GameManager.Instance != null)
@@ -119,10 +129,14 @@ public class RunnerAnimationController : NetworkBehaviour
     {
         base.OnNetworkSpawn();
         CacheAnimatorParameters();
+        lastRemotePosition = transform.position;
 
         if (health != null)
         {
+            health.OnDied -= HandleDeath;
             health.OnDied += HandleDeath;
+            health.OnDamaged -= PlayHitReaction;
+            health.OnDamaged += PlayHitReaction;
         }
 
         if (!IsOwner)
@@ -141,6 +155,7 @@ public class RunnerAnimationController : NetworkBehaviour
         if (health != null)
         {
             health.OnDied -= HandleDeath;
+            health.OnDamaged -= PlayHitReaction;
         }
 
         base.OnNetworkDespawn();
@@ -156,6 +171,7 @@ public class RunnerAnimationController : NetworkBehaviour
         if (health != null)
         {
             health.OnDied -= HandleDeath;
+            health.OnDamaged -= PlayHitReaction;
         }
 
         base.OnDestroy();
@@ -194,6 +210,14 @@ public class RunnerAnimationController : NetworkBehaviour
         if (animator != null && validParameterHashes.Contains(hash))
         {
             animator.SetTrigger(hash);
+        }
+    }
+
+    private void SafeResetTrigger(int hash)
+    {
+        if (animator != null && validParameterHashes.Contains(hash))
+        {
+            animator.ResetTrigger(hash);
         }
     }
 
@@ -237,10 +261,18 @@ public class RunnerAnimationController : NetworkBehaviour
 
     private void SyncNetworkVariables(bool isDrowning)
     {
-        if (Mathf.Abs(networkSpeed.Value - currentSpeed) > 0.05f)
-            networkSpeed.Value = currentSpeed;
+        float speedDelta = Mathf.Abs(networkSpeed.Value - currentSpeed);
+        bool timeElapsed = (Time.time - lastSpeedSyncTime) >= SpeedSyncInterval;
+        bool stateChanged = (currentSpeed > 0.01f != networkSpeed.Value > 0.01f) || (currentSpeed > 3.5f != networkSpeed.Value > 3.5f);
+        bool shouldSyncSpeed = stateChanged || (speedDelta > 0.05f && timeElapsed);
 
-        bool isGrounded = movement != null && movement.IsGrounded();
+        if (shouldSyncSpeed)
+        {
+            networkSpeed.Value = currentSpeed;
+            lastSpeedSyncTime = Time.time;
+        }
+
+        bool isGrounded = movement != null && movement.IsGrounded() && !isJumping;
         if (networkIsGrounded.Value != isGrounded)
             networkIsGrounded.Value = isGrounded;
 
@@ -259,20 +291,54 @@ public class RunnerAnimationController : NetworkBehaviour
 
     private void ApplyNetworkAnimationValues()
     {
-        SafeSetFloat(SpeedHash, networkSpeed.Value);
-        SafeSetBool(IsGroundedHash, networkIsGrounded.Value);
-        SafeSetBool(IsGroundeShortHash, networkIsGrounded.Value);
-        SafeSetBool(IsSprintingHash, networkIsSprinting.Value);
-        SafeSetBool(IsRunningHash, networkIsSprinting.Value);
-        SafeSetBool(IsFallingHash, networkIsFalling.Value);
+        float dt = Time.deltaTime;
+        float displacementSpeed = 0f;
+        if (dt > 0.0001f)
+        {
+            Vector3 deltaPos = transform.position - lastRemotePosition;
+            deltaPos.y = 0f;
+            displacementSpeed = deltaPos.magnitude / dt;
+        }
+        lastRemotePosition = transform.position;
+
+        float targetSpeed = networkSpeed.Value;
+        if (targetSpeed <= 0.1f && displacementSpeed > 1.2f)
+        {
+            targetSpeed = displacementSpeed > 4.0f ? 5.0f : 2.0f;
+        }
+
+        remoteSpeed = Mathf.Lerp(remoteSpeed, targetSpeed, 1f - Mathf.Exp(-16f * dt));
+        if (targetSpeed == 0f && remoteSpeed < 0.05f)
+        {
+            remoteSpeed = 0f;
+        }
+
+        if (isJumping)
+        {
+            jumpTimer += dt;
+            if (jumpTimer > 1.3f || (jumpTimer > 0.45f && networkIsGrounded.Value))
+            {
+                isJumping = false;
+            }
+        }
+
+        bool effectiveGrounded = !isJumping && networkIsGrounded.Value;
+        bool isSprinting = networkIsSprinting.Value || remoteSpeed > 3.5f;
+
+        SafeSetFloat(SpeedHash, remoteSpeed);
+        SafeSetBool(IsGroundedHash, effectiveGrounded);
+        SafeSetBool(IsGroundeShortHash, effectiveGrounded);
+        SafeSetBool(IsSprintingHash, isSprinting);
+        SafeSetBool(IsRunningHash, isSprinting);
+        SafeSetBool(IsFallingHash, networkIsFalling.Value && !effectiveGrounded && !isJumping);
         SafeSetBool(IsDrowningHash, networkIsDrowning.Value);
         SafeSetBool(IsGrapplingHash, networkIsGrappling.Value);
 
-        if (!wasGrounded && networkIsGrounded.Value)
+        if (!wasGrounded && effectiveGrounded && !isJumping)
         {
             SafeSetTrigger(LandHash);
         }
-        wasGrounded = networkIsGrounded.Value;
+        wasGrounded = effectiveGrounded;
     }
 
     private void UpdateLocomotion()
@@ -366,11 +432,6 @@ public class RunnerAnimationController : NetworkBehaviour
 
                 bool isHeavy = airTime >= 0.8f;
                 GameAudio.PlayLanding(transform.position, isHeavy);
-
-                if (isHeavy && IsOwner)
-                {
-                    CameraShake.ShakeLanding();
-                }
             }
 
             airTime = 0f;
@@ -486,6 +547,21 @@ public class RunnerAnimationController : NetworkBehaviour
         }
     }
 
+    public void PlayWhistleAnimation()
+    {
+        if (animator != null && !isDead)
+        {
+            if (validParameterHashes.Contains(WhistleHash))
+            {
+                SafeSetTrigger(WhistleHash);
+            }
+            else
+            {
+                SafeSetTrigger(ArmLiftHash);
+            }
+        }
+    }
+
     public void PlayHitReaction()
     {
         if (animator != null && !isDead)
@@ -519,6 +595,8 @@ public class RunnerAnimationController : NetworkBehaviour
             SafeSetBool(IsFallingHash, false);
             SafeSetBool(IsGroundedHash, true);
             SafeSetFloat(SpeedHash, 0f);
+            SafeResetTrigger(HitHash);
+            SafeResetTrigger(JumpHash);
             animator.Rebind();
         }
     }

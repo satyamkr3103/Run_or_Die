@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace Digger
 {
-    /// <summary>
-    /// This is just a basic example showing how to use DiggerMasterRuntime.
-    /// </summary>
+    
+    
+    
     public class DiggerRuntimeUsageExample : MonoBehaviour
     {
         [Header("Async parameters")]
@@ -40,7 +40,7 @@ namespace Digger
         private void Update()
         {
             if (Input.GetMouseButton(0)) {
-                // Perform a raycast to find terrain surface and call Modify method of DiggerMasterRuntime to edit it
+                
                 if (Physics.Raycast(transform.position, transform.forward, out var hit, 2000f)) {
                     if (editAsynchronously) {
                         diggerMasterRuntime.ModifyAsyncBuffured(hit.point, brush, action, textureIndex, opacity, size);

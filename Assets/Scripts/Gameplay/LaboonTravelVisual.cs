@@ -2,10 +2,6 @@ using System;
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// Handles smooth point-to-point travel animation for Laboon between two Transform points,
-/// supporting custom prefabs, height arcs, direction alignment, and audio cues.
-/// </summary>
 public class LaboonTravelVisual : MonoBehaviour
 {
     private Vector3 startPosition;
@@ -15,9 +11,6 @@ public class LaboonTravelVisual : MonoBehaviour
     private bool faceDirection = true;
     private Action onCompleteCallback;
 
-    /// <summary>
-    /// Spawns a Laboon instance (from prefab, or procedural fallback if null) and animates it from startPos to endPos.
-    /// </summary>
     public static GameObject SpawnAndTravel(
         GameObject prefab,
         Vector3 startPos,
@@ -28,7 +21,7 @@ public class LaboonTravelVisual : MonoBehaviour
         bool playWhaleCall = true,
         Action onComplete = null)
     {
-        // 1. If prefab is null, try falling back to WaterRescueManager's prefab
+
         if (prefab == null && WaterRescueManager.Instance != null)
         {
             prefab = WaterRescueManager.Instance.GetLaboonPrefab();
@@ -43,7 +36,7 @@ public class LaboonTravelVisual : MonoBehaviour
         }
         else
         {
-            // Fallback to procedural Laboon visual so development/testing works immediately
+
             laboonObj = CreateProceduralLaboon();
             laboonObj.SetActive(true);
         }
@@ -53,7 +46,6 @@ public class LaboonTravelVisual : MonoBehaviour
             laboonObj.transform.localScale = Vector3.one;
         }
 
-        // Center visual mesh if children have local position offset (e.g. 35101.prefab offset)
         CenterChildRenderers(laboonObj);
 
         laboonObj.transform.position = startPos;
@@ -83,10 +75,6 @@ public class LaboonTravelVisual : MonoBehaviour
         return laboonObj;
     }
 
-    /// <summary>
-    /// Calculates local bounds of child renderers and centers child transforms so the visual mesh origin matches root transform.
-    /// Fixes prefab models saved with offset root pivots (e.g. 35101.prefab's 85m offset).
-    /// </summary>
     private static void CenterChildRenderers(GameObject rootObj)
     {
         Renderer[] renderers = rootObj.GetComponentsInChildren<Renderer>(true);
@@ -123,7 +111,7 @@ public class LaboonTravelVisual : MonoBehaviour
                     Transform child = rootObj.transform.GetChild(i);
                     child.localPosition -= offset;
                 }
-                Debug.Log($"[LaboonTravelVisual] Centered visual mesh for '{rootObj.name}' by shifting child transforms by {-offset}");
+
             }
         }
     }
@@ -140,10 +128,8 @@ public class LaboonTravelVisual : MonoBehaviour
             float t = Mathf.Clamp01(elapsed / travelDuration);
             float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
-            // Interpolate base position
             Vector3 currentPos = Vector3.Lerp(startPosition, endPosition, smoothT);
 
-            // Add vertical arc if requested
             if (arcHeight > 0.001f)
             {
                 currentPos.y += Mathf.Sin(t * Mathf.PI) * arcHeight;
@@ -151,7 +137,6 @@ public class LaboonTravelVisual : MonoBehaviour
 
             transform.position = currentPos;
 
-            // Align rotation with trajectory direction
             if (faceDirection)
             {
                 float nextT = Mathf.Clamp01((elapsed + 0.04f) / travelDuration);

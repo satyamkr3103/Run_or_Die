@@ -4,11 +4,10 @@ using UnityEngine.Rendering;
 using Unity.Netcode;
 
 [DisallowMultipleComponent]
-[RequireComponent(typeof(Camera))]
 public class CameraHideObject : MonoBehaviour
 {
     [Header("Objects to Hide")]
-    [Tooltip("GameObjects that will not be rendered when viewed through this camera.")]
+    [Tooltip("GameObjects that will not be rendered when viewed through this camera or in Saboteur view.")]
     [SerializeField] private List<GameObject> hiddenObjects = new List<GameObject>();
 
     [Header("Settings")]
@@ -27,7 +26,7 @@ public class CameraHideObject : MonoBehaviour
 
     private void Awake()
     {
-        targetCamera = GetComponent<Camera>();
+        targetCamera = GetComponent<Camera>() ?? GetComponentInParent<Camera>() ?? GetComponentInChildren<Camera>();
     }
 
     private void OnEnable()
@@ -45,10 +44,10 @@ public class CameraHideObject : MonoBehaviour
 
     private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
     {
-        if (cam != targetCamera)
+        if (!IsCameraRelevant(cam))
             return;
 
-        if (!IsSaboteurView())
+        if (onlyInSaboteurView && !IsSaboteurView())
             return;
 
         HideVisuals();
@@ -56,26 +55,52 @@ public class CameraHideObject : MonoBehaviour
 
     private void OnEndCameraRendering(ScriptableRenderContext context, Camera cam)
     {
-        if (cam != targetCamera)
-            return;
-
-        RestoreVisuals();
+        if (disabledRenderers.Count > 0 || disabledCanvases.Count > 0)
+        {
+            RestoreVisuals();
+        }
     }
 
-    private void OnPreCull()
+    private bool IsCameraRelevant(Camera cam)
     {
-        if (targetCamera == null || !IsSaboteurView())
-            return;
+        if (cam == null) return false;
 
-        HideVisuals();
-    }
-
-    private void OnPostRender()
-    {
         if (targetCamera == null)
-            return;
+        {
+            targetCamera = GetComponent<Camera>() ?? GetComponentInParent<Camera>() ?? GetComponentInChildren<Camera>();
+        }
 
-        RestoreVisuals();
+        if (targetCamera != null && cam == targetCamera)
+            return true;
+
+        if (SaboteurCameraSwitcher.Instance != null)
+        {
+            Camera activeCam = SaboteurCameraSwitcher.Instance.CurrentCamera;
+            if (cam == activeCam || cam.name == "[SaboteurActiveCamera]")
+            {
+                int curIdx = SaboteurCameraSwitcher.Instance.CurrentCameraIndex;
+                Camera[] allCams = SaboteurCameraSwitcher.Instance.AllCameras;
+                if (allCams != null && curIdx >= 0 && curIdx < allCams.Length)
+                {
+                    Camera currentCCTVMount = allCams[curIdx];
+                    if (currentCCTVMount != null)
+                    {
+                        if (targetCamera != null && currentCCTVMount == targetCamera)
+                            return true;
+
+                        if (currentCCTVMount.gameObject == gameObject ||
+                            currentCCTVMount.transform == transform ||
+                            currentCCTVMount.transform.IsChildOf(transform) ||
+                            transform.IsChildOf(currentCCTVMount.transform))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     private void HideVisuals()
@@ -90,6 +115,9 @@ public class CameraHideObject : MonoBehaviour
         {
             GameObject obj = hiddenObjects[i];
             if (obj == null)
+                continue;
+
+            if (obj.CompareTag("Player") || obj.GetComponentInParent<RunnerMovement>() != null)
                 continue;
 
             if (includeChildren)
@@ -181,24 +209,13 @@ public class CameraHideObject : MonoBehaviour
             }
         }
 
-        NetworkPlayerRole[] allRoles = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
-        for (int i = 0; i < allRoles.Length; i++)
-        {
-            if (allRoles[i] != null && allRoles[i].IsOwner)
-            {
-                cachedPlayerRole = allRoles[i];
-                return cachedPlayerRole.IsSaboteur();
-            }
-        }
-
         if (NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient)
             return true;
 
-        SaboteurCameraSwitcher switcher = GetComponentInParent<SaboteurCameraSwitcher>();
-        if (switcher != null)
-            return true;
+        if (NetworkSessionData.SelectedRole == NetworkRoleChoice.RunnerHost)
+            return false;
 
-        return false;
+        return MountainSpike.CheckIsLocalSaboteur();
     }
 
     public void AddHiddenObject(GameObject obj)

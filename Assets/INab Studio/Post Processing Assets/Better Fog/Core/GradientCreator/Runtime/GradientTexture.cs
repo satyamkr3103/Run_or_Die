@@ -16,9 +16,9 @@ namespace INab.BetterFog.Runtime
         void LoadExisitingTexture();
     }
 
-    /// <summary>
-    /// Main Asset, holds settings, create, hold and change Texture2D's pixels, name
-    /// </summary>
+    
+    
+    
     [CreateAssetMenu(fileName = "NewGradientName", menuName = "BetterFog/Gradient")]
     public class GradientTexture : ScriptableObject, IEquatable<Texture2D>, ISerializationCallbackReceiver,
         IGradientTextureForEditor
@@ -35,7 +35,7 @@ namespace INab.BetterFog.Runtime
 
         public static implicit operator Texture2D(GradientTexture asset) => asset.GetTexture();
 
-        //TODO better default gradient
+        
         static Gradient GetDefaultGradient() => new Gradient
         {
             alphaKeys = new[] { new GradientAlphaKey(1, 1) },
@@ -83,7 +83,7 @@ namespace INab.BetterFog.Runtime
 
         public void InvertGradient()
         {
-            // Invert colors
+            
             GradientColorKey[] originalColorKeys = _gradient.colorKeys;
             GradientColorKey[] invertedColorKeys = new GradientColorKey[originalColorKeys.Length];
 
@@ -93,7 +93,7 @@ namespace INab.BetterFog.Runtime
                 invertedColorKeys[i].time = 1.0f - originalColorKeys[originalColorKeys.Length - 1 - i].time;
             }
 
-            // Invert alphas
+            
             GradientAlphaKey[] originalAlphaKeys = _gradient.alphaKeys;
             GradientAlphaKey[] invertedAlphaKeys = new GradientAlphaKey[originalAlphaKeys.Length];
 
@@ -231,7 +231,7 @@ namespace INab.BetterFog.Runtime
 
             _texture.name = GetName();
 
-            //AssetDatabase.SaveAssets();
+            
   #endif
         }
     }

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace Digger
 {
@@ -16,7 +16,7 @@ namespace Digger
             rotationX = transform.localRotation.eulerAngles.y;
         }
 
-        // Update is called once per frame
+        
         private void Update()
         {
             rotationX += Input.GetAxis("Mouse X") * lookSpeed * Time.deltaTime;

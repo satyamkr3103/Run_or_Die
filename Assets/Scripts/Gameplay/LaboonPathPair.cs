@@ -1,9 +1,6 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// A pair of start and end Transform points defining a travel path for Laboon in the Prototype scene.
-/// </summary>
 [Serializable]
 public class LaboonPathPair
 {

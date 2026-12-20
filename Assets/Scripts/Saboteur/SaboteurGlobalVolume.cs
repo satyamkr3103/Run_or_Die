@@ -2,10 +2,6 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Unity.Netcode;
 
-/// <summary>
-/// Attach this script to your Global Volume GameObject.
-/// It completely disables the Volume on the Runner screen and enables it on the Saboteur screen.
-/// </summary>
 [RequireComponent(typeof(Volume))]
 public class SaboteurGlobalVolume : MonoBehaviour
 {
@@ -16,6 +12,9 @@ public class SaboteurGlobalVolume : MonoBehaviour
         volume = GetComponent<Volume>();
     }
 
+    private bool? cachedIsSaboteur = null;
+    private float nextRoleCheckTime = 0f;
+
     private void Start()
     {
         ApplyRoleVisibility();
@@ -23,7 +22,11 @@ public class SaboteurGlobalVolume : MonoBehaviour
 
     private void Update()
     {
-        ApplyRoleVisibility();
+        if (!cachedIsSaboteur.HasValue && Time.time >= nextRoleCheckTime)
+        {
+            nextRoleCheckTime = Time.time + 0.5f;
+            ApplyRoleVisibility();
+        }
     }
 
     private void ApplyRoleVisibility()
@@ -32,41 +35,41 @@ public class SaboteurGlobalVolume : MonoBehaviour
 
         bool isSaboteur = IsLocalSaboteur();
 
-        // Enable volume only for Saboteur, completely disable for Runner
         volume.enabled = isSaboteur;
         volume.weight = isSaboteur ? 1f : 0f;
     }
 
-    /// <summary>
-    /// Checks if the local player is the Saboteur.
-    /// </summary>
     private bool IsLocalSaboteur()
     {
-        // 1. Check Network Player Role
+        if (cachedIsSaboteur.HasValue)
+        {
+            return cachedIsSaboteur.Value;
+        }
+
         if (NetworkManager.Singleton != null &&
             NetworkManager.Singleton.LocalClient != null &&
             NetworkManager.Singleton.LocalClient.PlayerObject != null)
         {
             NetworkPlayerRole role = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<NetworkPlayerRole>();
-            if (role != null)
+            if (role != null && role.Role.Value != PlayerRole.Unknown)
             {
-                return role.IsSaboteur();
+                cachedIsSaboteur = role.IsSaboteur();
+                return cachedIsSaboteur.Value;
             }
         }
 
-        // 2. Check Role Selection Data
         if (NetworkSessionData.SelectedRole == NetworkRoleChoice.SaboteurClient)
         {
+            cachedIsSaboteur = true;
             return true;
         }
 
-        // 3. Fallback: check if Saboteur camera switcher is active
-        SaboteurCameraSwitcher switcher = FindFirstObjectByType<SaboteurCameraSwitcher>();
-        if (switcher != null && switcher.gameObject.activeInHierarchy)
+        if (NetworkSessionData.SelectedRole == NetworkRoleChoice.RunnerHost)
         {
-            return true;
+            cachedIsSaboteur = false;
+            return false;
         }
 
-        return false;
+        return MountainSpike.CheckIsLocalSaboteur();
     }
 }

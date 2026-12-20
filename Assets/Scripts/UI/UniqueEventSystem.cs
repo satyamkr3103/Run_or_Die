@@ -38,7 +38,7 @@ public class UniqueEventSystem : MonoBehaviour
         {
             if (systems[i] != null && systems[i] != primary && systems[i].gameObject != null)
             {
-                Debug.Log($"[UniqueEventSystem] Duplicate EventSystem detected on '{systems[i].gameObject.name}'. Destroying duplicate to ensure exactly one EventSystem.");
+
                 Object.Destroy(systems[i].gameObject);
             }
         }

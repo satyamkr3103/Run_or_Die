@@ -1,5 +1,5 @@
-﻿// Procedural Terrain Painter by Staggart Creations http://staggart.xyz
-// Copyright protected under Unity Asset Store EULA
+
+
 
 using System;
 using System.Collections.Generic;
@@ -32,7 +32,7 @@ namespace sc.terrain.proceduralpainter
         private Dictionary<LayerSettings, ReorderableList> m_modifierList = new Dictionary<LayerSettings, ReorderableList>();
         private ReorderableList curModList;
         
-        //Setup warnings
+        
         private bool hasMissingTerrains;
         private bool instancedTerrains;
 
@@ -88,7 +88,7 @@ namespace sc.terrain.proceduralpainter
         int m_layerPickerWindowID = -1;
         int m_texturePickerWindowID = -1;
 
-        // layer list view
+        
         const int kElementHeight = 40;
         const int kElementObjectFieldHeight = 16;
         const int kElementPadding = 2;
@@ -143,13 +143,13 @@ namespace sc.terrain.proceduralpainter
                 m_LayerList = new ReorderableList(script.layerSettings, typeof(LayerSettings), true,
                     false, false, false);
                 m_LayerList.elementHeight = kElementHeight;
-                //m_LayerList.drawHeaderCallback = DrawHeader;
+                
                 m_LayerList.drawElementCallback = DrawLayerElement;
                 m_LayerList.onSelectCallback = OnSelectLayerElement;
                 m_LayerList.drawElementBackgroundCallback = DrawLayerBackground;
                 m_LayerList.onReorderCallbackWithDetails = OnReorderLayerElement;
-                //m_LayerList.onAddDropdownCallback = OnLayerAddButton;
-                //m_LayerList.onRemoveCallback = OnLayerRemoveButton;
+                
+                
                     
                 m_LayerList.headerHeight = 0f;
                 m_LayerList.footerHeight = 0f;
@@ -190,8 +190,8 @@ namespace sc.terrain.proceduralpainter
             SceneView.onSceneGUIDelegate -= OnSceneRepaint;
 #endif
             
-            //This function copies the GPU splatmaps to the terrain data's internal float arrays.
-            //It is normally called when saving the project. But there's the risk of the terrains in the queue no longer being present in the scene, thus throwing null-refs.
+            
+            
             PaintContext.ApplyDelayedActions();
             
             script.Dispose();
@@ -202,7 +202,7 @@ namespace sc.terrain.proceduralpainter
             EditorGUILayout.LabelField("Version " + TerrainPainter.Version, EditorStyles.centeredGreyMiniLabel);
             GUILayout.Space(5f);
             
-            //Terrains not yet assigned? Force settings tab
+            
             if (terrains.arraySize > 0 && !hasMissingTerrains)
             {
                 CurrentTab = (Tab)GUILayout.Toolbar((int)CurrentTab, new GUIContent[]
@@ -210,7 +210,7 @@ namespace sc.terrain.proceduralpainter
 #if UNITY_2019_3_OR_NEWER
                     new GUIContent("Layers", EditorGUIUtility.IconContent(iconPrefix + "Terrain Icon").image),
 #else
-                    //Old UI does not have a dark skin version for the terrain icon
+                    
                     new GUIContent("Layers", EditorGUIUtility.IconContent("Terrain Icon").image),
 #endif
                     new GUIContent("Settings", EditorGUIUtility.IconContent(iconPrefix + "SettingsIcon").image)
@@ -223,7 +223,7 @@ namespace sc.terrain.proceduralpainter
                 CurrentTab = Tab.Settings;
             }
 
-            //Default
+            
             requiresRepaint = false;
             #if __MICROSPLAT__
             requiresConfigRebuild = false;
@@ -297,7 +297,7 @@ namespace sc.terrain.proceduralpainter
 
                     if (GUILayout.Button("Assign active terrains"))
                     {
-                        //Important! Don't repaint if the terrains are new, current splatmaps would be wiped without user warning!
+                        
                         if(terrains.arraySize > 0) requiresRepaint = true;
                         
                         script.SetTargetTerrains(Terrain.activeTerrains);
@@ -309,7 +309,7 @@ namespace sc.terrain.proceduralpainter
                     EditorGUI.BeginDisabledGroup(script.transform.childCount == 0);
                     if (GUILayout.Button("Assign child terrains"))
                     {
-                        //Important! Don't repaint if the terrains are new, current splatmaps would be wiped without user warning!
+                        
                         if(terrains.arraySize > 0) requiresRepaint = true;
                         
                         script.SetTargetTerrains(script.GetComponentsInChildren<Terrain>());
@@ -389,7 +389,7 @@ namespace sc.terrain.proceduralpainter
 
         private void OnSceneRepaint(SceneView sceneView)
         {
-            if (layerSettings.arraySize != 0 && terrains.arraySize != 0) //Not yet initialized OnEnable
+            if (layerSettings.arraySize != 0 && terrains.arraySize != 0) 
             {
                 if (heatmapEnabled && selectedLayerID >= 0)
                 {
@@ -451,7 +451,7 @@ namespace sc.terrain.proceduralpainter
             
             EditorGUILayout.EndScrollView();
 
-            // Control buttons
+            
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 EditorGUI.BeginDisabledGroup(m_LayerList.index < 0 || m_LayerList.count == 0);
@@ -472,7 +472,7 @@ namespace sc.terrain.proceduralpainter
                 
                 GUILayout.FlexibleSpace();
 
-                EditorGUI.BeginDisabledGroup(layerSettings.arraySize >= 32); //Maximum realistic number of terrain layers
+                EditorGUI.BeginDisabledGroup(layerSettings.arraySize >= 32); 
 #if UNITY_2019_3_OR_NEWER
                 var newIcon = EditorGUIUtility.IconContent(iconPrefix + "DefaultAsset Icon").image;
 #else
@@ -510,7 +510,7 @@ namespace sc.terrain.proceduralpainter
             if (script.layerSettings.ElementAtOrDefault(selectedLayerID) != null)
             {
                 editLayerSettingsAnim.target = editLayerSettings;
-                //TODO: Fix error about mismatching layout
+                
                 if (EditorGUILayout.BeginFadeGroup(editLayerSettingsAnim.faded))
                 {
                     EditorGUILayout.Space();
@@ -519,7 +519,7 @@ namespace sc.terrain.proceduralpainter
 #if UNITY_2019_2_OR_NEWER
                     Editor.CreateCachedEditor(script.layerSettings.ElementAtOrDefault(selectedLayerID).layer, typeof(TerrainLayerInspector), ref layerEditor);
 #else
-                    //TerrainLayerInspector is internal
+                    
                     layerEditor = Editor.CreateEditor(script.layerSettings.ElementAtOrDefault(selectedLayerID).layer);
 #endif
                     layerEditor.OnInspectorGUI();
@@ -572,7 +572,7 @@ namespace sc.terrain.proceduralpainter
         
         private void ObjectPickerActions()
         {
-            // Add existing layer
+            
             if (Event.current.commandName == "ObjectSelectorClosed" &&
                 EditorGUIUtility.GetObjectPickerControlID() == m_layerPickerWindowID)
             {
@@ -603,7 +603,7 @@ namespace sc.terrain.proceduralpainter
                 RefreshLayerList();
                 RefreshModifierLists();
                 
-                //Auto-select new layer
+                
                 m_LayerList.index = 0;
                 m_LayerList.onSelectCallback.Invoke(m_LayerList);
                 scrollview.y = 0;
@@ -613,7 +613,7 @@ namespace sc.terrain.proceduralpainter
                 requiresRepaint = true;
             }
             
-            // New layer creation
+            
             if (Event.current.commandName == "ObjectSelectorClosed" &&
                 EditorGUIUtility.GetObjectPickerControlID() == m_texturePickerWindowID)
             {
@@ -633,7 +633,7 @@ namespace sc.terrain.proceduralpainter
                 RefreshLayerList();
                 RefreshModifierLists();
 
-                //Auto-select new layer
+                
                 m_LayerList.index = 0;
                 m_LayerList.onSelectCallback.Invoke(m_LayerList);
                 scrollview.y = 0;
@@ -651,7 +651,7 @@ namespace sc.terrain.proceduralpainter
             {
                 script.msTexArray.sourceTextures.Clear();
                 
-                //For safety, may have switched scene with an entirely different TerrainPainter component
+                
                 script.SetTerrainLayers();
 
                 TextureArrayConfigEditor.GetFromTerrain(script.msTexArray, script.terrains[0]);
@@ -681,7 +681,7 @@ namespace sc.terrain.proceduralpainter
                 }
 
                 entry.diffuse = newLayer.diffuseTexture;
-                //Layer will be inserted at index 0, so for the "real" terrain layers, append to end
+                
                 script.msTexArray.sourceTextures.Add(entry);
 
                 requiresConfigRebuild = true;
@@ -699,7 +699,7 @@ namespace sc.terrain.proceduralpainter
             assetPath = EditorUtility.SaveFilePanel("Asset destination folder", "Assets/", "New Layer", "asset");
             if (assetPath.Length == 0) return null;
 
-            //Relative path in project
+            
             assetPath = assetPath.Substring(assetPath.IndexOf("Assets/"));
                 
             AssetDatabase.CreateAsset(newLayer, assetPath);
@@ -720,7 +720,7 @@ namespace sc.terrain.proceduralpainter
 
             if (m_LayerList.index == index) GUI.color = EditorGUIUtility.isProSkin ? Color.grey * 1.1f : Color.grey * 1.5f;
 
-            //Selection outline
+            
             if (m_LayerList.index == index)
             {
                 Rect outline = rect;
@@ -769,7 +769,7 @@ namespace sc.terrain.proceduralpainter
                 }
                 else
                 {
-                    //Base layer is always enabled
+                    
                     script.layerSettings[index].enabled = true;
                 }
                 
@@ -798,7 +798,7 @@ namespace sc.terrain.proceduralpainter
 
             SelectModifier(curModList, 0);
             
-            //Refresh for current layer
+            
             UpdateHeatmap();
         }
 
@@ -822,7 +822,7 @@ namespace sc.terrain.proceduralpainter
                 script.msTexArray.sourceTextures3[index].normal = terrainLayer.normalMapTexture;
 
                 requiresConfigRebuild = true;
-                //other maps (AO, height, smoothness) aren't changed, touch luck
+                
             }
 #endif
         }
@@ -846,7 +846,7 @@ namespace sc.terrain.proceduralpainter
             LayerSettings settings = script.layerSettings.ElementAtOrDefault(selectedLayerID);
             m_modifierList.TryGetValue(settings, out curModList);
             
-            //Draw all modifierStack for the current layer
+            
             using (new EditorGUI.DisabledGroupScope(settings.enabled == false))
             {
                 if (curModList != null)
@@ -876,7 +876,7 @@ namespace sc.terrain.proceduralpainter
             {
                 MethodInfo SwapEntryInfo = typeof(TextureArrayConfigEditor).GetMethod("SwapEntry", BindingFlags.Instance | BindingFlags.NonPublic);
                 Editor.CreateCachedEditor(script.msTexArray, typeof(TextureArrayConfigEditor), ref msTexArrayEditor);
-                //Because layers are from bottom to top, reverse indices
+                
                 SwapEntryInfo.Invoke(msTexArrayEditor, new object[] { script.msTexArray, (list.count-1) - oldIndex, (list.count-1) - newIndex });
 
                 requiresConfigRebuild = true;
@@ -922,14 +922,14 @@ namespace sc.terrain.proceduralpainter
             selectedModifierIndex = index;
             list.index = index;
             list.onSelectCallback.Invoke(curModList);
-            //list.GrabKeyboardFocus();
+            
         }
         private void OnRemoveModifier(ReorderableList list)
         {
             if (!EditorUtility.DisplayDialog("Remove modifier", "This operation cannot be undone, settings will be lost",
                 "Ok", "Cancel")) return;
             
-            //get the related layer
+            
             LayerSettings layer = script.layerSettings.ElementAtOrDefault(selectedLayerID);
             
             layer.modifierStack.RemoveAt(list.index);
@@ -971,7 +971,7 @@ namespace sc.terrain.proceduralpainter
             
             LayerSettings settings = script.layerSettings.ElementAtOrDefault(selectedLayerID);
             m_modifierList.TryGetValue(settings, out curModList);
-            //Auto select new
+            
             SelectModifier(curModList, 0);
 
             requiresRepaint = true;
@@ -995,7 +995,7 @@ namespace sc.terrain.proceduralpainter
                 : Color.grey * (EditorGUIUtility.isProSkin ? 1.05f : 1.66f);
 
             
-            //Selection outline (note: can't rely on isfocused. Focus and selection aren't the same thing)
+            
             if (index == selectedModifierIndex)
             {
                 GUI.color = EditorGUIUtility.isProSkin ? Color.grey * 1.1f : Color.grey * 1.5f;
@@ -1017,7 +1017,7 @@ namespace sc.terrain.proceduralpainter
 
         private void DrawModifierElement(Rect rect, int index, bool isactive, bool isfocused)
         {
-            //Get modifierStack for current layer
+            
             List<Modifier> currentModifierList = script.layerSettings.ElementAtOrDefault(m_LayerList.index).modifierStack;
             
             if (currentModifierList.ElementAtOrDefault(index) == null)
@@ -1071,7 +1071,7 @@ namespace sc.terrain.proceduralpainter
 
         private void DrawModifierSettings(int index)
         {
-            //None selected
+            
             if (index < 0) return;
             
             serializedObject.Update();
@@ -1081,7 +1081,7 @@ namespace sc.terrain.proceduralpainter
             if (index >= modifiersElement.arraySize) return;
             SerializedProperty modifierProp = modifiersElement.GetArrayElementAtIndex(index);
             
-            //Can't draw the properties of the serializedproperty itself
+            
             var editor = Editor.CreateEditor(modifierProp.objectReferenceValue);
             
             if (instancedTerrains == false && (modifierProp.objectReferenceValue.GetType() == typeof(Curvature) || modifierProp.objectReferenceValue.GetType() == typeof(Direction)))
@@ -1113,7 +1113,7 @@ namespace sc.terrain.proceduralpainter
             #if ODIN_INSPECTOR
             editor.DrawDefaultInspector();
             #else
-            //If Odin is installed, this doesn't draw!
+            
             editor.OnInspectorGUI();
             #endif
 

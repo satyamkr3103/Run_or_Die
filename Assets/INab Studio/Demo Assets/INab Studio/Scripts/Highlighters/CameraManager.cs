@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,11 +18,11 @@ namespace Highlighters
         public float distance = 5f;
         public float sensitivity = 10f;
 
-        //UI elements
+        
         public Slider rotationSlider;
         public Slider distanceSlider;
 
-        //private members
+        
         private bool m_Locked = false;
 
         private void Start()

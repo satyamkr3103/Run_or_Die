@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Linq;
 using UnityEngine;
 
 namespace sc.terrain.proceduralpainter
 {
     [ExecuteInEditMode]
-    [AddComponentMenu("")] //Hide
+    [AddComponentMenu("")] 
     public class TerrainChangeListener : MonoBehaviour
     {
         [HideInInspector]

@@ -37,8 +37,28 @@ public class WaterDeathTrigger : MonoBehaviour
 
         if (WaterRescueManager.Instance == null)
         {
-            Debug.LogWarning("[WaterDeathTrigger] Runner entered water, but WaterRescueManager was not found in the scene.");
+
             return;
+        }
+
+        if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
+        {
+            if (GameManager.Instance.GetGameState() == GameManager.GameState.WaitingForPlayers ||
+                GameManager.Instance.GetGameState() == GameManager.GameState.ReadyToStart)
+            {
+                Transform spawn = GameManager.Instance.GetRunnerSpawnPoint();
+                if (spawn != null && netObj.IsOwner)
+                {
+                    netObj.transform.position = spawn.position + Vector3.up * 0.15f;
+                    Rigidbody rb = netObj.GetComponent<Rigidbody>();
+                    if (rb != null)
+                    {
+                        rb.linearVelocity = Vector3.zero;
+                        rb.angularVelocity = Vector3.zero;
+                    }
+                }
+                return;
+            }
         }
 
         if (WaterRescueManager.Instance.IsRescueActive)
@@ -48,6 +68,10 @@ public class WaterDeathTrigger : MonoBehaviour
 
         if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
         {
+            if (MatchScoreManager.Instance != null)
+            {
+                MatchScoreManager.Instance.RegisterRunnerWaterFall();
+            }
             WaterRescueManager.Instance.StartRescueServer(netObj.transform.position, netObj.NetworkObjectId);
         }
         else if (netObj.IsOwner)

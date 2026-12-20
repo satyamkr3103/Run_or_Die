@@ -111,7 +111,7 @@ namespace INab.BetterFog.URP
             if (renderingData.cameraData.cameraType == CameraType.Preview || renderingData.cameraData.cameraType == CameraType.Reflection)
                 return;
 
-            // [Update 2.1] disable better fog by toggling off Post Processing in camera settings
+            
             if (renderingData.cameraData.postProcessEnabled == false)
                 return;
 
@@ -119,8 +119,8 @@ namespace INab.BetterFog.URP
             if (m_BetterFogVolume == null || !m_BetterFogVolume.IsActive())
                 return;
 
-            // [Update 2.1] fixed memory leaks 
-            // Create materials only once
+            
+            
             InitShaders();
 
             if (m_FogFactorMaterial == null && m_FogFactorShader != null)
@@ -135,7 +135,7 @@ namespace INab.BetterFog.URP
             if (m_FogFactorMaterial == null || m_FogBlendMaterial == null)
                 return;
 
-            // Get custom renderers
+            
             if (renderingData.cameraData.cameraType == CameraType.Game)
             {
                 var sceneCamera = FindFirstObjectByType<Camera>();
@@ -176,7 +176,7 @@ namespace INab.BetterFog.URP
                 var tw = renderingData.cameraData.cameraTargetDescriptor.width;
                 var th = renderingData.cameraData.cameraTargetDescriptor.height;
 
-                // Do fog on a half resolution, full resolution doesn't bring much
+                
                 tw /= 2;
                 th /= 2;
 
@@ -319,12 +319,12 @@ namespace INab.BetterFog.URP
             m_FogFactorMaterial.SetInt("_UseNoiseHeight", useNoiseHeight);
 
 
-            // Distance Fog Values
+            
             Vector4 sceneParams;
             float diff = m_BetterFogVolume._SceneEnd.value - m_BetterFogVolume._SceneStart.value;
             float invDiff = Mathf.Abs(diff) > 0.0001f ? 1.0f / diff : 0.0f;
-            sceneParams.x = m_BetterFogVolume._FogDensity.value * 1.2011224087f; // density / sqrt(ln(2)), used by Exp2 fog mode
-            sceneParams.y = m_BetterFogVolume._FogDensity.value * 1.4426950408f; // density / ln(2), used by Exp fog mode
+            sceneParams.x = m_BetterFogVolume._FogDensity.value * 1.2011224087f; 
+            sceneParams.y = m_BetterFogVolume._FogDensity.value * 1.4426950408f; 
             sceneParams.z = -invDiff;
             sceneParams.w = m_BetterFogVolume._SceneEnd.value * invDiff;
             m_FogFactorMaterial.SetVector("_SceneFogParams", sceneParams);
@@ -369,8 +369,8 @@ namespace INab.BetterFog.URP
             m_FogBlendMaterial.SetFloat("_GradientStart", m_BetterFogVolume._GradientStart.value);
             m_FogBlendMaterial.SetFloat("_GradientEnd", m_BetterFogVolume._GradientEnd.value);
 
-            // Custom texture lerping
-            // TODO change to standard TextureParemeter after Unity adds Texture Interp (in 2023 not available yet)
+            
+            
             if (m_BetterFogVolume._GradientTexture.value != null)
             {
                 m_FogBlendMaterial.SetFloat("_GradientLerp", m_BetterFogVolume._GradientTexture.LerpValue);
@@ -383,12 +383,12 @@ namespace INab.BetterFog.URP
 
         private int SSMSProperties(float tw, float th)
         {
-            // determine the iteration count
+            
             var logh = Mathf.Log(th, 2) + m_BetterFogVolume._Radius.value - 8;
             var logh_i = (int)logh;
             var iterations = Mathf.Clamp(logh_i, 1, kMaxIterations);
 
-            // update the shader properties
+            
             var lthresh = m_BetterFogVolume._Threshold.value;
             m_SMSSMaterial.SetFloat("_Threshold", lthresh);
 
@@ -430,35 +430,35 @@ namespace INab.BetterFog.URP
 
         protected override void Dispose(bool disposing)
         {
-            // [Update 2.1] memory leak fix
+            
             CoreUtils.Destroy(m_FogFactorMaterial);
             CoreUtils.Destroy(m_FogBlendMaterial);
             CoreUtils.Destroy(m_SMSSMaterial);
             CoreUtils.Destroy(m_CustomDepthPassMaterial);
 
-            // old
-            /*
-#if UNITY_EDITOR
-            if (EditorApplication.isPlaying)
-            {
-                if (m_FogFactorMaterial) Destroy(m_FogFactorMaterial);
-                if (m_FogBlendMaterial) Destroy(m_FogBlendMaterial);
-                if (m_SMSSMaterial) Destroy(m_SMSSMaterial);
-                if (m_CustomDepthPassMaterial) Destroy(m_CustomDepthPassMaterial);
-            }
-            else
-            {
-                if (m_FogFactorMaterial) DestroyImmediate(m_FogFactorMaterial);
-                if (m_FogBlendMaterial) DestroyImmediate(m_FogBlendMaterial);
-                if (m_SMSSMaterial) DestroyImmediate(m_SMSSMaterial);
-                if (m_CustomDepthPassMaterial) DestroyImmediate(m_CustomDepthPassMaterial);
-            }
-#else
-                if(m_FogFactorMaterial)Destroy(m_FogFactorMaterial);
-                if(m_FogBlendMaterial)Destroy(m_FogBlendMaterial);
-                if(m_SMSSMaterial)Destroy(m_SMSSMaterial);
-                if(m_CustomDepthPassMaterial)Destroy(m_CustomDepthPassMaterial);
-#endif*/
+            
+            
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         }
     }
 
@@ -477,16 +477,16 @@ namespace INab.BetterFog.URP
         private RTHandle m_Temporary;
         TextureHandle m_TemporaryHandle;
 
-        // SMSS
+        
 
         private RTHandle m_TemporaryAfterBlend;
         TextureHandle m_TemporaryAfterBlendHandle;
 
-        // Custom Depth
+        
         private RTHandle m_CustomDepth;
         TextureHandle m_CustomDepthHandle;
 
-        // Fog Offset
+        
         private RTHandle m_FogOffset;
         TextureHandle m_FogOffsetHandle;
 
@@ -502,14 +502,14 @@ namespace INab.BetterFog.URP
                 m_TemporaryAfterBlendHandle = renderGraph.ImportTexture(m_TemporaryAfterBlend);
             }
 
-            // if sue fog offset
+            
             if (true)
             {
                 RenderingUtils.ReAllocateHandleIfNeeded(ref m_FogOffset, targetDescriptor, FilterMode.Point, TextureWrapMode.Clamp, name: "_FogOffset");
                 m_FogOffsetHandle = renderGraph.ImportTexture(m_FogOffset);
             }
 
-            // if sue custom depth
+            
             if (true)
             {
                 targetDescriptor.colorFormat = RenderTextureFormat.RFloat;
@@ -529,7 +529,7 @@ namespace INab.BetterFog.URP
             m_TemporaryAfterBlendHandle = TextureHandle.nullHandle;
         }
 
-        ///////////////////////////////////////
+        
 
 
         private static void DrawRenderers(List<CustomRenderer> list, RasterCommandBuffer cmd)
@@ -579,9 +579,9 @@ namespace INab.BetterFog.URP
             public List<CustomRenderer> depthRenderers = new List<CustomRenderer>();
         }
 
-        ///////////////////////////////////////
-        // Custom Renderers
-        ///////////////////////////////////////
+        
+        
+        
 
         public void RecordCustomDepthBlit(RenderGraph renderGraph, ContextContainer frameData, Material material, List<CustomRenderer> depthRenderers)
         {
@@ -602,7 +602,7 @@ namespace INab.BetterFog.URP
 
                 builder.AllowPassCulling(false);
 
-                //builder.UseTexture(passData.source);
+                
                 builder.SetRenderAttachment(passData.destination, 0);
 
                 builder.SetRenderFunc((CustomDepthData passData, RasterGraphContext rgContext) => ExecuteCustomDepthBlitPass(passData, rgContext));
@@ -613,7 +613,7 @@ namespace INab.BetterFog.URP
         {
             Blitter.BlitTexture(rgContext.cmd, data.source, new Vector4(1, 1, 0, 0),  data.material, 0);
 
-            // we need this to avoid depth testing glitches
+            
             rgContext.cmd.ClearRenderTarget(true, false, Color.black);
             DrawRenderers(data.depthRenderers, rgContext.cmd);
         }
@@ -652,12 +652,12 @@ namespace INab.BetterFog.URP
 
         static void ExecuteFogOffsetPass(FogOffsetData data, RasterGraphContext rgContext)
         {
-            // we need this to avoid depth testing glitches
+            
             rgContext.cmd.ClearRenderTarget(true, true, Color.black);
             DrawRenderers(data.fogRenderers, rgContext.cmd);
         }
 
-        ///////////////////////////////////////
+        
 
         class PassData
         {
@@ -672,9 +672,9 @@ namespace INab.BetterFog.URP
             public Material m_FogBlendMaterial;
         }
 
-        ///////////////////////////////////////
-        // Temporary Blit
-        ///////////////////////////////////////
+        
+        
+        
 
         public void RecordTemporaryBlit(RenderGraph renderGraph, ContextContainer frameData,bool useSMSS)
         {
@@ -707,9 +707,9 @@ namespace INab.BetterFog.URP
             Blitter.BlitTexture(rgContext.cmd, data.source, new Vector4(1f, 1f, 0f, 0f), 0, false);
         }
 
-        ///////////////////////////////////////
-        // Fog Factor Blit
-        ///////////////////////////////////////
+        
+        
+        
 
         public void RecordFogFactorPass(RenderGraph renderGraph, ContextContainer frameData, Material material)
         {
@@ -726,10 +726,10 @@ namespace INab.BetterFog.URP
                 passData.customDepthHandle = m_CustomDepthHandle;
                 passData.fogOffsetHandle = m_FogOffsetHandle;
                 
-                //passData.source = resourceData.activeColorTexture;
+                
                 passData.destination = m_FogFactorHandle;
 
-               // builder.UseTexture(passData.source);
+               
                 builder.SetRenderAttachment(passData.destination, 0);
 
                 builder.SetRenderFunc((PassData passData, RasterGraphContext rgContext) => ExecuteFogFactorPass(passData, rgContext));
@@ -745,9 +745,9 @@ namespace INab.BetterFog.URP
             context.cmd.DrawProcedural(Matrix4x4.identity, data.m_FogFactorMaterial, 0, MeshTopology.Triangles, 3, 1, s_SharedPropertyBlock);
         }
 
-        ///////////////////////////////////////
-        // Fog Blend Blit
-        ///////////////////////////////////////
+        
+        
+        
 
         public void RecordFogBlendPass(RenderGraph renderGraph, ContextContainer frameData, Material material, bool useSMSS)
         {
@@ -794,9 +794,9 @@ namespace INab.BetterFog.URP
             context.cmd.DrawProcedural(Matrix4x4.identity, data.m_FogBlendMaterial, 0, MeshTopology.Triangles, 3, 1, s_SharedPropertyBlock);
         }
 
-        ///////////////////////////////////////
-        // SMSS
-        ///////////////////////////////////////
+        
+        
+        
 
         class PassDataSMSS
         {
@@ -854,7 +854,7 @@ namespace INab.BetterFog.URP
                     builder.UseTexture(passData._blurBuffer2[level], AccessFlags.Write);
                 }
 
-                // Without these the pass works, but it shouldn't?
+                
                 builder.UseTexture(passData.temporaryAfterBlendHandle, AccessFlags.Read);
                 builder.UseTexture(passData.cameraTarget, AccessFlags.Write);
 
@@ -877,17 +877,17 @@ namespace INab.BetterFog.URP
 
             int pass = 0;
 
-            // Pass: 0 - temporary -> prefiltered
+            
             context.cmd.SetRenderTarget(data.prefiltered);
             Blitter.BlitTexture(unsafeCmd, data.temporaryAfterBlendHandle, new Vector4(1, 1, 0, 0),  data.material, pass);
 
-            // construct a mip pyramid
+            
             data.last = data.prefiltered;
 
             for (var level = 0; level < data.iterations; level++)
             {
                 pass = (level == 0) ? 1 : 2;
-                //context.cmd.SetGlobalTexture("_MainTex", data.last);
+                
 
                 context.cmd.SetRenderTarget(data._blurBuffer1[level]);
                 Blitter.BlitTexture(unsafeCmd, data.last, new Vector4(1, 1, 0, 0),  data.material, pass);
@@ -896,7 +896,7 @@ namespace INab.BetterFog.URP
             }
 
 
-            // upsample and combine loop
+            
             for (var level = data.iterations - 2; level >= 0; level--)
             {
                 var basetex = data._blurBuffer1[level];
@@ -914,7 +914,7 @@ namespace INab.BetterFog.URP
             Blitter.BlitTexture(unsafeCmd, data.last, new Vector4(1, 1, 0, 0), 0, false);
 
 
-            // finish process
+            
             context.cmd.SetGlobalTexture("_BaseTexture", data.temporaryAfterBlendHandle);
 
             pass = 4;
@@ -922,7 +922,7 @@ namespace INab.BetterFog.URP
             Blitter.BlitTexture(unsafeCmd, data.last, new Vector4(1, 1, 0, 0), data.material, pass);
         }
 
-        ///////////////////////////////////////
+        
 
 
         public void Dispose()
@@ -936,9 +936,9 @@ namespace INab.BetterFog.URP
 
     }
 
-    ///////////////////////////////////////
-    // Custom Renderers
-    ///////////////////////////////////////
+    
+    
+    
 
     class CustomDepthPass : ScriptableRenderPass
     {
@@ -974,9 +974,9 @@ namespace INab.BetterFog.URP
         }
     }
 
-    ///////////////////////////////////////
-    // Temporary Blit
-    ///////////////////////////////////////
+    
+    
+    
 
     class TemporaryBlitPass : ScriptableRenderPass
     {
@@ -994,9 +994,9 @@ namespace INab.BetterFog.URP
         }
     }
 
-    ///////////////////////////////////////
-    // Fog Factor Blit
-    ///////////////////////////////////////
+    
+    
+    
 
     class FogFactorBlit : ScriptableRenderPass
     {
@@ -1014,12 +1014,12 @@ namespace INab.BetterFog.URP
         }
     }
 
-    ///////////////////////////////////////
+    
 
 
-    ///////////////////////////////////////
-    // Fog Blend Blit
-    ///////////////////////////////////////
+    
+    
+    
 
     class FogBlendBlit : ScriptableRenderPass
     {
@@ -1040,9 +1040,9 @@ namespace INab.BetterFog.URP
     }
 
 
-    ///////////////////////////////////////
-    // SMSS
-    ///////////////////////////////////////
+    
+    
+    
 
     class SMSSPass : ScriptableRenderPass
     {
@@ -1062,6 +1062,6 @@ namespace INab.BetterFog.URP
         }
     }
 
-    ///////////////////////////////////////
+    
 
 }

@@ -8,10 +8,10 @@ using UnityEngine;
 
 namespace Digger.Modules.Runtime.Sources
 {
-    /// <summary>
-    /// To support real-time / in-game editing, add this component into the scene and use its 'Modify' method to edit the terrain.
-    /// </summary>
-    /// <see cref="DiggerRuntimeUsageExample">Example of use</see>
+    
+    
+    
+    
     [DefaultExecutionOrder(-10)]
     [AddComponentMenu("Digger/Digger Master Runtime")]
     public class DiggerMasterRuntime : ADiggerRuntimeMonoBehaviour
@@ -26,9 +26,9 @@ namespace Digger.Modules.Runtime.Sources
         private readonly BasicOperation basicOperation = new BasicOperation();
         private readonly KernelOperation kernelOperation = new KernelOperation();
 
-        /// <summary>
-        /// True when a modification is currently being done asynchronously.
-        /// </summary>
+        
+        
+        
         public bool IsRunningAsync => isRunningAsync;
 
         public int BufferSize {
@@ -36,10 +36,10 @@ namespace Digger.Modules.Runtime.Sources
             set => bufferSize = Math.Max(1, value);
         }
 
-        /// <summary>
-        /// Modify the terrain at runtime by performing the operation synchronously.
-        /// </summary>
-        /// <param name="operation">The operation to perform</param>
+        
+        
+        
+        
         public void Modify<T>(IOperation<T> operation) where T : struct, IJobParallelFor
         {
             if (isRunningAsync) {
@@ -53,18 +53,18 @@ namespace Digger.Modules.Runtime.Sources
         }
 
 
-        /// <summary>
-        /// Modify the terrain at runtime by performing the requested action.
-        /// </summary>
-        /// <param name="position">Position where you want to edit the terrain</param>
-        /// <param name="brush">Brush type</param>
-        /// <param name="action">Action type</param>
-        /// <param name="textureIndex">Index of the texture to be used (starting from 0 to 7). See DiggerMaster inspector to know what texture corresponds to an index.</param>
-        /// <param name="opacity">Strength/intensity of edit</param>
-        /// <param name="size">Size of edit</param>
-        /// <param name="stalagmiteHeight">Height of stalagmite (only when Brush is stalagmite)</param>
-        /// <param name="stalagmiteUpsideDown">Defines if stalagmite is upside-down or not (only when Brush is stalagmite)</param>
-        /// <param name="opacityIsTarget">If true when painting texture, the weight of the texture will be directly set to the given opacity</param>
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         public void Modify(Vector3 position, BrushType brush, ActionType action, int textureIndex, float opacity,
             float size, float stalagmiteHeight = 8f, bool stalagmiteUpsideDown = false, bool opacityIsTarget = false)
         {
@@ -95,13 +95,13 @@ namespace Digger.Modules.Runtime.Sources
             }
         }
 
-        /// <summary>
-        /// Modify the terrain at runtime by performing the operation asynchronously to have less impact on frame rate.
-        /// It is NOT possible to call this method if another asynchronous modification is already in progress.
-        /// Use "IsRunningAsync" property to check if an asynchronous modification is already in progress.
-        /// </summary>
-        /// <param name="operation">The operation to perform</param>
-        /// <param name="callback">Callback method called once modification is done</param>
+        
+        
+        
+        
+        
+        
+        
         public IEnumerator ModifyAsync<T>(IOperation<T> operation, Action callback = null) where T : struct, IJobParallelFor
         {
             if (isRunningAsync) {
@@ -131,21 +131,21 @@ namespace Digger.Modules.Runtime.Sources
             callback?.Invoke();
         }
 
-        /// <summary>
-        /// Modify the terrain at runtime by performing the requested action asynchronously to have less impact on frame rate.
-        /// It is NOT possible to call this method if another asynchronous modification is already in progress.
-        /// Use "IsRunningAsync" property to check if an asynchronous modification is already in progress.
-        /// </summary>
-        /// <param name="position">Position where you want to edit the terrain</param>
-        /// <param name="brush">Brush type</param>
-        /// <param name="action">Action type</param>
-        /// <param name="textureIndex">Index of the texture to be used (starting from 0 to 7). See DiggerMaster inspector to know what texture corresponds to an index.</param>
-        /// <param name="opacity">Strength/intensity of edit</param>
-        /// <param name="size">Size of edit</param>
-        /// <param name="stalagmiteHeight">Height of stalagmite (only when Brush is stalagmite)</param>
-        /// <param name="stalagmiteUpsideDown">Defines if stalagmite is upside-down or not (only when Brush is stalagmite)</param>
-        /// <param name="opacityIsTarget">If true when painting texture, the weight of the texture will be directly set to the given opacity</param>
-        /// <param name="callback">A callback function that will be called once modification is done</param>
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         public IEnumerator ModifyAsync(Vector3 position, BrushType brush, ActionType action, int textureIndex, float opacity,
             float size, float stalagmiteHeight = 8f, bool stalagmiteUpsideDown = false, bool opacityIsTarget = false, Action callback = null)
         {
@@ -176,29 +176,29 @@ namespace Digger.Modules.Runtime.Sources
             return ModifyAsync(basicOperation, callback);
         }
 
-        /// <see cref="ModifyAsync(UnityEngine.Vector3,BrushType,ActionType,int,float,float,bool,bool,float,bool,bool,System.Action)"/>
-        /// <param name="p">Modification parameters</param>
+        
+        
         public IEnumerator ModifyAsync(ModificationParameters p)
         {
             return ModifyAsync(p.Position, p.Brush, p.Action, p.TextureIndex, p.Opacity, p.Size.x, p.Size.y, p.StalagmiteUpsideDown, p.OpacityIsTarget, p.Callback);
         }
 
-        /// <summary>
-        /// Modify the terrain at runtime by performing the requested action asynchronously to have less impact on frame rate.
-        /// If another asynchronous modification is already in progress, this modification will be added to a buffer and will be performed later.
-        /// If the buffer is full, the modification is discarded and this method returns false.
-        /// </summary>
-        /// <returns>True if the modification could be appended to the buffer. False if the buffer is full and modification is discarded.</returns>
-        /// <param name="position">Position where you want to edit the terrain</param>
-        /// <param name="brush">Brush type</param>
-        /// <param name="action">Action type</param>
-        /// <param name="textureIndex">Index of the texture to be used (starting from 0 to 7). See DiggerMaster inspector to know what texture corresponds to an index.</param>
-        /// <param name="opacity">Strength/intensity of edit</param>
-        /// <param name="size">Size of edit</param>
-        /// <param name="stalagmiteHeight">Height of stalagmite (only when Brush is stalagmite)</param>
-        /// <param name="stalagmiteUpsideDown">Defines if stalagmite is upside-down or not (only when Brush is stalagmite)</param>
-        /// <param name="opacityIsTarget">If true when painting texture, the weight of the texture will be directly set to the given opacity</param>
-        /// <param name="callback">A callback function that will be called once modification is done</param>
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         public bool ModifyAsyncBuffured(Vector3 position, BrushType brush, ActionType action, int textureIndex, float opacity,
             float size, float stalagmiteHeight = 8f, bool stalagmiteUpsideDown = false, bool opacityIsTarget = false, Action callback = null)
         {
@@ -220,8 +220,8 @@ namespace Digger.Modules.Runtime.Sources
             });
         }
 
-        /// <see cref="ModifyAsyncBuffured(UnityEngine.Vector3,BrushType,ActionType,int,float,float,bool,bool,float,bool,bool,System.Action)"/>
-        /// <param name="parameters">Modification parameters</param>
+        
+        
         public bool ModifyAsyncBuffured(ModificationParameters parameters)
         {
             if (buffer.Count >= BufferSize) {
@@ -240,9 +240,9 @@ namespace Digger.Modules.Runtime.Sources
             }
         }
 
-        /// <summary>
-        /// Persists all modifications made with Digger since the last persist call.
-        /// </summary>
+        
+        
+        
         public void PersistAll()
         {
             if (isRunningAsync) {
@@ -259,9 +259,9 @@ namespace Digger.Modules.Runtime.Sources
             }
         }
 
-        /// <summary>
-        /// Deletes all Digger data that was persisted at runtime.
-        /// </summary>
+        
+        
+        
         public void DeleteAllPersistedData()
         {
             if (!Application.isEditor) {
@@ -273,25 +273,25 @@ namespace Digger.Modules.Runtime.Sources
             }
         }
 
-        /// <summary>
-        /// When a path-prefix is specified, Digger will persist/delete data at "Application.persistentDataPath/DiggerData/pathPrefix/".
-        /// Otherwise it will persist/delete data at "Application.persistentDataPath/DiggerData/"
-        /// </summary>
-        /// <param name="pathPrefix"></param>
+        
+        
+        
+        
+        
         public void SetPersistenceDataPathPrefix(string pathPrefix)
         {
-            // we do not use diggerSystems field as it might not be initialized when this method is called
+            
             foreach (var diggerSystem in FindObjectsOfType<DiggerSystem>()) {
                 diggerSystem.PersistenceSubPath = pathPrefix;
             }
         }
 
-        /// <summary>
-        /// Setups Digger on a new terrain that has been created at runtime.
-        /// There MUST be at least one other terrain with Digger already setup at edit-time.
-        /// </summary>
-        /// <param name="terrain">Terrain on which Digger must be added</param>
-        /// <param name="guid">Optionally, you can set a specific Digger GUID for this terrain. This is useful if you plan to persist data of terrains created at runtime to be able to load data back on the next launch.</param>
+        
+        
+        
+        
+        
+        
         public void SetupRuntimeTerrain(Terrain terrain, string guid = null)
         {
             var existingDiggerSystem = FindObjectOfType<DiggerSystem>();
@@ -322,10 +322,10 @@ namespace Digger.Modules.Runtime.Sources
             RefreshTerrainList();
         }
 
-        /// <summary>
-        /// Refreshes the list of available Digger systems at runtime.
-        /// Call this after you delete a terrain at runtime (for example).
-        /// </summary>
+        
+        
+        
+        
         public void RefreshTerrainList()
         {
             diggerSystems = FindObjectsOfType<DiggerSystem>();

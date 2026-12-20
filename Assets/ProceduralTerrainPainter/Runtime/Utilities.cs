@@ -1,5 +1,5 @@
-﻿// Procedural Terrain Painter by Staggart Creations http://staggart.xyz
-// Copyright protected under Unity Asset Store EULA
+
+
 
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ namespace sc.terrain.proceduralpainter
 {
     public partial class Utilities
     {
-        //Each splatmap has 4 channels, returns the number of splatmaps needed to fit all layers
+        
         public static int GetSplatmapCount(int layerCount)
         {
             if (layerCount > 12) return 4;
@@ -24,7 +24,7 @@ namespace sc.terrain.proceduralpainter
             return (layerIndex % 4);
         }
         
-        //Create an RGBA component mask (eg. channelIndex=2 samples the Blue channel)
+        
         public static Vector4 GetVectorMask(int channelIndex)
         {
             switch (channelIndex)
@@ -62,7 +62,7 @@ namespace sc.terrain.proceduralpainter
                     throw new Exception("Failed to calculate total terrain bounds, one or more terrain objects are missing or broken");
                 }
 
-                //Min/max bounds corners in world-space
+                
                 min = terrain.GetPosition(); 
                 max = terrain.GetPosition() + terrain.terrainData.size;
 
@@ -70,7 +70,7 @@ namespace sc.terrain.proceduralpainter
                 minSum.y = Mathf.Min(minSum.y, min.y);
                 minSum.z = Mathf.Min(minSum.z, min.z);
                 
-                //Must handle each axis separately, terrain may be further away, but not necessarily higher
+                
                 maxSum.x = Mathf.Max(maxSum.x, max.x);
                 maxSum.y = Mathf.Max(maxSum.y, max.y);
                 maxSum.z = Mathf.Max(maxSum.z, max.z);
@@ -78,7 +78,7 @@ namespace sc.terrain.proceduralpainter
 
             bounds.SetMinMax(minSum, maxSum);
 
-            //Increase bounds height for flat terrains
+            
             if (bounds.size.y < 1f)
             {
                 bounds.Encapsulate(new Vector3(bounds.center.x, bounds.center.y + 1f, bounds.center.z));
@@ -89,10 +89,10 @@ namespace sc.terrain.proceduralpainter
 
         public static TerrainLayer[] SettingsToLayers(List<LayerSettings> layerSettings)
         {
-            //Weirdness, using an array means the layers aren't actually assigned in reversed order
+            
             List<TerrainLayer> layerList = new List<TerrainLayer>();
             
-            //Convert LayerSettings to Layers
+            
             for (int i = layerSettings.Count-1; i >= 0; i--)
             {
                 layerList.Add(layerSettings[i].layer);

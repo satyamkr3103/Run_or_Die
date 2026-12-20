@@ -1,15 +1,21 @@
 using UnityEngine;
 
-/// <summary>
-/// Marks a fixed respawn location on the map for the Runner to spawn at after water rescue.
-/// The closest fixed point to where the player fell into the water will be chosen.
-/// </summary>
 [DisallowMultipleComponent]
 [AddComponentMenu("Gameplay/Fixed Respawn Point")]
 public class FixedRespawnPoint : MonoBehaviour
 {
     [Tooltip("Optional name or description for this respawn point (e.g. 'Beach Platform', 'Mountain Summit').")]
     public string pointName = "Respawn Point";
+
+    [Header("Saboteur Camera Association")]
+    [Tooltip("The 0-based CCTV camera index (0 to 21, e.g. 0 for Cam 0, 4 for Cam 4). Set to -1 if using cctvCameraNumber.")]
+    public int cctvCameraIndex = -1;
+
+    [Tooltip("The CCTV camera number (1 to 22, matching HUD CAM # like CAM 1 = 1, CAM 16 = 16) directly overlooking this spawn point. Set to 0 to auto-detect.")]
+    public int cctvCameraNumber = 0;
+
+    [Tooltip("Direct reference to the CCTV camera overlooking this spawn point (optional alternative).")]
+    public Camera assignedCamera;
 
     private void OnDrawGizmos()
     {

@@ -54,7 +54,7 @@ namespace Digger.Modules.Core.Sources
 
         private void Sync(Material m)
         {
-            // Check itself hasn't been destroyed
+            
             if (!this)
                 return;
 

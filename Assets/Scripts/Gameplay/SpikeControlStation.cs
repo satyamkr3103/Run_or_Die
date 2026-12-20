@@ -1,13 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
-
-public enum SpikeSequenceMode
-{
-    Sequential,
-    Random
-}
 
 [DisallowMultipleComponent]
 [AddComponentMenu("Gameplay/Spike Control Station")]
@@ -16,11 +9,9 @@ public class SpikeControlStation : NetworkBehaviour
     [Header("Spike References")]
     [SerializeField] private List<MountainSpike> spikes = new List<MountainSpike>();
 
-    [Header("Sequence Settings")]
-    [SerializeField] private SpikeSequenceMode defaultSequenceMode = SpikeSequenceMode.Sequential;
-    [SerializeField] private float defaultInterval = 3.0f;
-    [SerializeField] private float minInterval = 1.0f;
-    [SerializeField] private float maxInterval = 10.0f;
+    [Header("Warning Camera Shake")]
+    [Tooltip("Horizontal radius within which a Runner receives a warning camera shake when a spike is triggered.")]
+    [SerializeField] private float runnerWarningShakeRadius = 8f;
 
     private NetworkVariable<bool> isStationActive =
         new NetworkVariable<bool>(
@@ -29,35 +20,13 @@ public class SpikeControlStation : NetworkBehaviour
             NetworkVariableWritePermission.Server
         );
 
-    private NetworkVariable<bool> isSequenceRunning =
-        new NetworkVariable<bool>(
-            false,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
-
-    private NetworkVariable<float> spikeInterval =
-        new NetworkVariable<float>(
-            3.0f,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
-
-    private NetworkVariable<int> activeSpikeIndex =
-        new NetworkVariable<int>(
-            -1,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
-
-    private Coroutine sequenceCoroutine;
-    private int currentSequenceStep = 0;
-
     public IReadOnlyList<MountainSpike> Spikes => spikes;
     public bool IsStationActive => isStationActive.Value;
-    public bool IsSequenceRunning => isSequenceRunning.Value;
-    public float SpikeInterval => spikeInterval.Value;
-    public int ActiveSpikeIndex => activeSpikeIndex.Value;
+    public float RunnerWarningShakeRadius
+    {
+        get => runnerWarningShakeRadius;
+        set => runnerWarningShakeRadius = value;
+    }
 
     private void Awake()
     {
@@ -90,10 +59,7 @@ public class SpikeControlStation : NetworkBehaviour
 
         if (IsServer)
         {
-            spikeInterval.Value = defaultInterval;
             isStationActive.Value = true;
-            isSequenceRunning.Value = false;
-            activeSpikeIndex.Value = -1;
         }
     }
 
@@ -107,14 +73,28 @@ public class SpikeControlStation : NetworkBehaviour
 
         ulong senderClientId = rpcParams.Receive.SenderClientId;
 
-        if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(senderClientId, out NetworkClient client))
-            return false;
+        if (senderClientId == NetworkManager.ServerClientId)
+        {
+            if (GameManager.Instance != null && GameManager.Instance.GetSoloTestMode() == GameManager.SoloTestMode.SoloRunner)
+            {
+                return false;
+            }
+            return true;
+        }
 
-        if (client.PlayerObject == null)
-            return false;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClients.TryGetValue(senderClientId, out NetworkClient client))
+        {
+            if (client.PlayerObject != null)
+            {
+                NetworkPlayerRole playerRole = client.PlayerObject.GetComponent<NetworkPlayerRole>();
+                if (playerRole != null && playerRole.Role.Value == PlayerRole.Runner)
+                {
+                    return false;
+                }
+            }
+        }
 
-        NetworkPlayerRole playerRole = client.PlayerObject.GetComponent<NetworkPlayerRole>();
-        return playerRole != null && playerRole.IsSaboteur();
+        return true;
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -124,52 +104,11 @@ public class SpikeControlStation : NetworkBehaviour
             return;
 
         isStationActive.Value = !isStationActive.Value;
-
-        if (!isStationActive.Value && isSequenceRunning.Value)
-        {
-            StopSequenceServer();
-        }
-    }
-
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    public void RequestSetIntervalRpc(float newInterval, RpcParams rpcParams = default)
-    {
-        if (!ValidateSaboteurCaller(rpcParams))
-            return;
-
-        spikeInterval.Value = Mathf.Clamp(newInterval, minInterval, maxInterval);
-    }
-
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    public void RequestStartSequenceRpc(RpcParams rpcParams = default)
-    {
-        if (!ValidateSaboteurCaller(rpcParams))
-            return;
-
-        if (!isStationActive.Value || isSequenceRunning.Value)
-            return;
-
-        StartSequenceServer();
-    }
-
-    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-    public void RequestStopSequenceRpc(RpcParams rpcParams = default)
-    {
-        if (!ValidateSaboteurCaller(rpcParams))
-            return;
-
-        if (!isSequenceRunning.Value)
-            return;
-
-        StopSequenceServer();
     }
 
     [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void RequestTriggerSpikeRpc(int spikeIndex, RpcParams rpcParams = default)
     {
-        if (!ValidateSaboteurCaller(rpcParams))
-            return;
-
         if (!isStationActive.Value)
             return;
 
@@ -180,72 +119,13 @@ public class SpikeControlStation : NetworkBehaviour
         if (targetSpike == null)
             return;
 
+        if (!ValidateSaboteurCaller(rpcParams))
+            return;
+
         if (targetSpike.CurrentState != SpikeState.Underground)
             return;
 
         TriggerSpikeServer(spikeIndex);
-    }
-
-    private void StartSequenceServer()
-    {
-        isSequenceRunning.Value = true;
-        currentSequenceStep = 0;
-
-        if (sequenceCoroutine != null)
-        {
-            StopCoroutine(sequenceCoroutine);
-        }
-
-        sequenceCoroutine = StartCoroutine(SequenceLoopRoutine());
-    }
-
-    private void StopSequenceServer()
-    {
-        isSequenceRunning.Value = false;
-        activeSpikeIndex.Value = -1;
-
-        if (sequenceCoroutine != null)
-        {
-            StopCoroutine(sequenceCoroutine);
-            sequenceCoroutine = null;
-        }
-    }
-
-    private IEnumerator SequenceLoopRoutine()
-    {
-        while (isSequenceRunning.Value)
-        {
-            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
-            {
-                StopSequenceServer();
-                yield break;
-            }
-
-            if (spikes.Count == 0)
-            {
-                yield return new WaitForSeconds(1f);
-                continue;
-            }
-
-            int nextIndex = 0;
-            if (defaultSequenceMode == SpikeSequenceMode.Sequential)
-            {
-                nextIndex = currentSequenceStep % spikes.Count;
-                currentSequenceStep++;
-            }
-            else
-            {
-                nextIndex = Random.Range(0, spikes.Count);
-            }
-
-            MountainSpike spike = spikes[nextIndex];
-            if (spike != null && spike.CurrentState == SpikeState.Underground)
-            {
-                TriggerSpikeServer(nextIndex);
-            }
-
-            yield return new WaitForSeconds(spikeInterval.Value);
-        }
     }
 
     private void TriggerSpikeServer(int spikeIndex)
@@ -257,11 +137,45 @@ public class SpikeControlStation : NetworkBehaviour
         if (spike == null)
             return;
 
-        activeSpikeIndex.Value = spikeIndex;
+        CheckAndSendRunnerWarningShake(spike);
 
         BroadcastSpikeActivatedRpc(spikeIndex);
 
         spike.ExecuteSpikeSequence(true);
+    }
+
+    private void CheckAndSendRunnerWarningShake(MountainSpike spike)
+    {
+        if (spike == null)
+            return;
+
+        NetworkPlayerRole runner = FindRunnerPlayer();
+        if (runner == null)
+            return;
+
+        Vector3 runnerPos = runner.transform.position;
+        Vector3 spikePos = spike.SurfacePosition;
+
+        float dx = runnerPos.x - spikePos.x;
+        float dz = runnerPos.z - spikePos.z;
+        float sqrDistance = dx * dx + dz * dz;
+
+        if (sqrDistance <= (runnerWarningShakeRadius * runnerWarningShakeRadius))
+        {
+            ulong runnerClientId = runner.OwnerClientId;
+            BroadcastRunnerWarningShakeRpc(runnerClientId, spikePos);
+        }
+    }
+
+    private NetworkPlayerRole FindRunnerPlayer()
+    {
+        NetworkPlayerRole[] players = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
+        foreach (NetworkPlayerRole player in players)
+        {
+            if (player != null && player.IsRunner())
+                return player;
+        }
+        return null;
     }
 
     [Rpc(SendTo.Everyone)]
@@ -280,19 +194,28 @@ public class SpikeControlStation : NetworkBehaviour
         }
     }
 
+    [Rpc(SendTo.Everyone)]
+    private void BroadcastRunnerWarningShakeRpc(ulong runnerClientId, Vector3 spikePos)
+    {
+
+        if (NetworkManager.Singleton == null || NetworkManager.Singleton.LocalClientId != runnerClientId)
+            return;
+
+        NetworkPlayerRole[] players = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
+        foreach (NetworkPlayerRole player in players)
+        {
+            if (player.IsOwner && player.IsRunner())
+            {
+                CameraShake.ShakeSpikes(spikePos);
+                break;
+            }
+        }
+    }
+
     public void ResetStation()
     {
-        if (sequenceCoroutine != null)
-        {
-            StopCoroutine(sequenceCoroutine);
-            sequenceCoroutine = null;
-        }
-
         if (IsServer)
         {
-            isSequenceRunning.Value = false;
-            activeSpikeIndex.Value = -1;
-            spikeInterval.Value = defaultInterval;
             isStationActive.Value = true;
         }
 

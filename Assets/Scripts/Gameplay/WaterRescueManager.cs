@@ -54,6 +54,26 @@ public class WaterRescueManager : NetworkBehaviour
     [Tooltip("Fixed points in the map where the player can respawn after water rescue. The closest point to where the player fell into the water will be chosen.")]
     [SerializeField] private System.Collections.Generic.List<Transform> fixedRespawnPoints = new System.Collections.Generic.List<Transform>();
 
+    [System.Serializable]
+    public struct RespawnPointCameraMapping
+    {
+        [Tooltip("Fixed respawn point transform on the island.")]
+        public Transform respawnPoint;
+
+        [Tooltip("The 0-based CCTV camera index (0 to 21). E.g. 0 for Cam 0, 4 for Cam 4. Set to -1 if using 1-based number.")]
+        public int cctvCameraIndex;
+
+        [Tooltip("The CCTV camera number (1 to 22, matching HUD CAM # like CAM 1 = 1, CAM 16 = 16) directly overlooking this spawn point.")]
+        public int cctvCameraNumber;
+
+        [Tooltip("Direct reference to the CCTV camera overlooking this spawn point (optional fallback).")]
+        public Camera assignedCamera;
+    }
+
+    [Header("Respawn Point to CCTV Camera Mappings")]
+    [Tooltip("Explicit mappings between fixed respawn points and the CCTV cameras that overlook them.")]
+    [SerializeField] private System.Collections.Generic.List<RespawnPointCameraMapping> respawnCameraMappings = new System.Collections.Generic.List<RespawnPointCameraMapping>();
+
     [Tooltip("If true, runnerWinSpawnHeight is added above the fixed point so the runner drops in from the air. If false, runner spawns exactly at the fixed point.")]
     [SerializeField] private bool applySpawnHeightToFixedPoints = true;
 
@@ -187,6 +207,7 @@ public class WaterRescueManager : NetworkBehaviour
     private GameObject cachedRunnerHUD;
     private GameObject cachedSaboteurHUD;
     private bool isTrackingRescueCamera = false;
+    private bool isRescuePresentationActive = false;
     private Transform trackingRunnerTransform;
     private Vector3 cameraVelocity = Vector3.zero;
 
@@ -246,15 +267,8 @@ public class WaterRescueManager : NetworkBehaviour
                 AudioListenerManager.Instance.ConfigureRescueSceneCamera(rescueCam, isRescueActive.Value);
             }
 
-            if (underwaterVisualController == null)
-            {
-                underwaterVisualController = FindFirstObjectByType<UnderwaterVisualController>();
-            }
-
-            if (waterRescueSceneLaboonPath == null)
-            {
-                waterRescueSceneLaboonPath = FindFirstObjectByType<WaterRescueSceneLaboonPath>();
-            }
+            underwaterVisualController = FindFirstObjectByType<UnderwaterVisualController>();
+            waterRescueSceneLaboonPath = FindFirstObjectByType<WaterRescueSceneLaboonPath>();
 
             if (isRescueActive.Value || currentState.Value != WaterRescueState.None)
             {
@@ -325,7 +339,7 @@ public class WaterRescueManager : NetworkBehaviour
         {
             EnableRescuePresentation(true);
         }
-        else if (newState == WaterRescueState.ReturningToGame || newState == WaterRescueState.Complete || newState == WaterRescueState.None)
+        else if (newState == WaterRescueState.Complete || newState == WaterRescueState.None)
         {
             EnableRescuePresentation(false);
         }
@@ -408,7 +422,6 @@ public class WaterRescueManager : NetworkBehaviour
 
         serverSequenceCoroutine = StartCoroutine(ServerRescueSequenceCoroutine());
 
-        Debug.Log($"[WaterRescueManager] Rescue sequence started at {fallPosition}. Remaining Laboons: {remainingLaboonRescues.Value}");
     }
 
     [Rpc(SendTo.Everyone)]
@@ -422,12 +435,28 @@ public class WaterRescueManager : NetworkBehaviour
     public void SetRunnerLockRpc(ulong runnerNetworkObjectId, bool locked)
     {
         if (NetworkManager.Singleton != null &&
+            NetworkManager.Singleton.SpawnManager != null &&
             NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(runnerNetworkObjectId, out NetworkObject netObj))
         {
             RunnerMovement movement = netObj.GetComponent<RunnerMovement>();
             if (movement != null)
             {
                 movement.SetRescueLock(locked);
+            }
+
+            Rigidbody rb = netObj.GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                if (locked)
+                {
+                    rb.isKinematic = true;
+                    rb.useGravity = false;
+                }
+                else
+                {
+                    rb.isKinematic = false;
+                    rb.useGravity = true;
+                }
             }
         }
     }
@@ -502,7 +531,6 @@ public class WaterRescueManager : NetworkBehaviour
         currentState.Value = WaterRescueState.Falling;
         drowningVignetteProgress.Value = 0.0f;
 
-        // 1. Slow, gradual rise during Falling state (0.00 -> 0.15 over fallingDuration)
         float fallingElapsed = 0f;
         while (fallingElapsed < fallingDuration)
         {
@@ -517,7 +545,6 @@ public class WaterRescueManager : NetworkBehaviour
 
         currentState.Value = WaterRescueState.Drowning;
 
-        // 2. Slow, gradual continuation during Drowning state (0.15 -> 0.30 over drowningDuration)
         float drowningElapsed = 0f;
         while (drowningElapsed < drowningDuration)
         {
@@ -538,14 +565,12 @@ public class WaterRescueManager : NetworkBehaviour
             lastSaboteurTapTime = 0f;
 
             currentState.Value = WaterRescueState.Contest;
-            // Contest starts seamlessly at current 0.30f without any sudden snap or decrease
 
             float contestElapsed = 0f;
             while (contestElapsed < contestDuration)
             {
                 contestElapsed += Time.deltaTime;
 
-                // Subtle ambient creep inward (0.02f / sec) if no one taps
                 drowningVignetteProgress.Value = Mathf.Clamp(drowningVignetteProgress.Value + 0.02f * Time.deltaTime, 0.04f, 0.98f);
                 yield return null;
             }
@@ -557,7 +582,7 @@ public class WaterRescueManager : NetworkBehaviour
         }
         else
         {
-            Debug.Log("[WaterRescueManager] Runner has 0 Laboons remaining. Saboteur automatically wins!");
+
             drowningVignetteProgress.Value = 1.0f;
             currentState.Value = WaterRescueState.SaboteurWinning;
             yield return new WaitForSeconds(1.0f);
@@ -575,6 +600,12 @@ public class WaterRescueManager : NetworkBehaviour
             drowningVignetteProgress.Value = 0.0f;
             remainingLaboonRescues.Value--;
             currentState.Value = WaterRescueState.RunnerWinning;
+
+            if (MatchScoreManager.Instance != null)
+            {
+                MatchScoreManager.Instance.RegisterSuccessfulRescue();
+            }
+
             StartCoroutine(ExecuteRunnerWinSequence());
         }
         else
@@ -593,8 +624,6 @@ public class WaterRescueManager : NetworkBehaviour
             return;
 
         bool runnerWon = runnerTapCount > saboteurTapCount;
-
-        Debug.Log($"[WaterRescueManager] Contest Ended! Runner: {runnerTapCount} vs Saboteur: {saboteurTapCount} => {(runnerWon ? "Runner Won" : "Saboteur Won")}");
 
         NotifyContestResultRpc(runnerTapCount, saboteurTapCount, runnerWon);
 
@@ -615,43 +644,66 @@ public class WaterRescueManager : NetworkBehaviour
 
     private IEnumerator ExecuteRunnerWinSequence()
     {
-        // 1. Play Laboon travel in WaterRescueScene (underwater presentation)
-        PlayLaboonRescueRpc(currentFallData.fallPosition);
+
+        try
+        {
+            PlayLaboonRescueRpc(currentFallData.fallPosition);
+        }
+        catch (System.Exception)
+        {
+
+        }
 
         currentState.Value = WaterRescueState.LaboonRescue;
         yield return new WaitForSeconds(laboonRescueDuration);
 
-        // 2. Select closest Laboon path pair & nearest spawn point on island based on fall position
         currentState.Value = WaterRescueState.ReturningToGame;
 
         Vector3 targetSpawnPos = currentFallData.nearestSafeGround;
-        LaboonPathPair chosenPair = GetClosestLaboonPathPair(currentFallData.fallPosition);
+        if (targetSpawnPos == Vector3.zero && GameManager.Instance != null && GameManager.Instance.GetRunnerSpawnPoint() != null)
+        {
+            targetSpawnPos = GameManager.Instance.GetRunnerSpawnPoint().position;
+        }
+
+        LaboonPathPair chosenPair = null;
+        try
+        {
+            chosenPair = GetClosestLaboonPathPair(currentFallData.fallPosition);
+        }
+        catch (System.Exception)
+        {
+
+        }
 
         Vector3 throwStartPos = (chosenPair != null && chosenPair.startPoint != null)
             ? chosenPair.startPoint.position + Vector3.up * 2f
             : targetSpawnPos + Vector3.up * 15f;
 
-        // 3. Play Prototype Laboon travel in Prototype scene
-        PlayPrototypeLaboonRescueRpc(currentFallData.fallPosition);
+        try
+        {
+            PlayPrototypeLaboonRescueRpc(currentFallData.fallPosition);
+        }
+        catch (System.Exception)
+        {
 
-        // 4. Animate Luffy being thrown by Laboon from the path start onto the nearest spawn point!
-        AnimateRunnerThrowRpc(currentFallData.runnerNetworkObjectId, throwStartPos, targetSpawnPos, laboonThrowDuration, laboonThrowArcHeight);
+        }
+
+        try
+        {
+            AnimateRunnerThrowRpc(currentFallData.runnerNetworkObjectId, throwStartPos, targetSpawnPos, laboonThrowDuration, laboonThrowArcHeight);
+        }
+        catch (System.Exception)
+        {
+
+        }
 
         yield return new WaitForSeconds(Mathf.Max(laboonThrowDuration, returnDelay));
 
         currentState.Value = WaterRescueState.Complete;
 
-        if (unlockControlsWhileFalling)
-        {
-            yield return new WaitForSeconds(airControlUnlockDelay);
-            SetRunnerLockRpc(currentFallData.runnerNetworkObjectId, false);
-            CompleteRescueServer(unlockImmediately: true);
-        }
-        else
-        {
-            yield return new WaitForSeconds(0.5f);
-            CompleteRescueServer(unlockImmediately: false);
-        }
+        yield return new WaitForSeconds(Mathf.Max(airControlUnlockDelay, 0.2f));
+        SetRunnerLockRpc(currentFallData.runnerNetworkObjectId, false);
+        CompleteRescueServer(unlockImmediately: true);
     }
 
     [Rpc(SendTo.Everyone)]
@@ -673,16 +725,23 @@ public class WaterRescueManager : NetworkBehaviour
         Rigidbody rb = netObj.GetComponent<Rigidbody>();
         RunnerMovement movement = netObj.GetComponent<RunnerMovement>();
 
-        if (movement != null)
+        var netTransform = netObj.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+        bool isAuthority = netObj.IsOwner || (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer && (netTransform == null || !netTransform.IsOwner));
+
+        if (movement != null && netObj.IsOwner)
         {
             movement.SetRescueLock(true);
         }
 
-        bool origWasKinematic = rb != null && rb.isKinematic;
-        if (rb != null)
+        if (isAuthority)
         {
-            rb.isKinematic = true;
-            rb.linearVelocity = Vector3.zero;
+            if (rb != null)
+            {
+                rb.isKinematic = true;
+                rb.linearVelocity = Vector3.zero;
+            }
+
+            SafeTeleport(netObj, startPos, runnerTr.rotation, runnerTr.localScale);
         }
 
         float elapsed = 0f;
@@ -702,43 +761,42 @@ public class WaterRescueManager : NetworkBehaviour
             nextPos.y += Mathf.Sin(nextT * Mathf.PI) * arcHeight;
 
             Vector3 flightDir = nextPos - currentPos;
+            Quaternion targetRot = flightDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(flightDir.normalized) : runnerTr.rotation;
 
-            var netTransform = netObj.GetComponent<Unity.Netcode.Components.NetworkTransform>();
-            if (netTransform != null)
+            if (isAuthority)
             {
-                netTransform.Teleport(
-                    currentPos,
-                    flightDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(flightDir.normalized) : runnerTr.rotation,
-                    runnerTr.localScale
-                );
-            }
-            else
-            {
-                runnerTr.position = currentPos;
-                if (flightDir.sqrMagnitude > 0.001f)
-                {
-                    runnerTr.rotation = Quaternion.LookRotation(flightDir.normalized);
-                }
+                netObj.transform.position = currentPos;
+                netObj.transform.rotation = targetRot;
             }
 
             yield return null;
         }
 
-        runnerTr.position = targetPos;
-
-        if (rb != null)
+        if (isAuthority)
         {
-            rb.isKinematic = origWasKinematic;
-            rb.position = targetPos;
-            rb.linearVelocity = Vector3.zero;
+            SafeTeleport(netObj, targetPos, runnerTr.rotation, runnerTr.localScale);
+
+            if (rb != null)
+            {
+                rb.isKinematic = false;
+                rb.useGravity = true;
+                rb.position = targetPos;
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+
+            if (movement != null)
+            {
+                movement.SetRescueLock(false);
+            }
         }
 
-        if (netObj.IsOwner && movement != null)
+        if (netObj.IsOwner)
         {
             CameraShake.ShakeLanding();
-            GameAudio.PlayLanding(targetPos, isHeavy: true);
-            movement.SetRescueLock(false);
         }
+
+        GameAudio.PlayLanding(targetPos, isHeavy: true);
     }
 
     public GameObject GetLaboonPrefab()
@@ -753,7 +811,6 @@ public class WaterRescueManager : NetworkBehaviour
     {
         Transform runner = FindRunnerTransform();
 
-        // Prefer active runner's current transform position in the active scene (e.g. WaterRescueScene or Prototype)
         Vector3 runnerCenter;
         if (runner != null && runner.gameObject.activeInHierarchy)
         {
@@ -768,7 +825,6 @@ public class WaterRescueManager : NetworkBehaviour
             runnerCenter = Vector3.zero;
         }
 
-        // Prefer waterRescueCamera if active during rescue presentation, otherwise Camera.main
         Camera cam = (waterRescueCamera != null && waterRescueCamera.enabled && waterRescueCamera.gameObject.activeInHierarchy)
             ? waterRescueCamera
             : Camera.main;
@@ -782,7 +838,7 @@ public class WaterRescueManager : NetworkBehaviour
 
         if (cam != null && cam.enabled)
         {
-            // Direction from camera towards Luffy (pointing straight into background behind Luffy)
+
             Vector3 camToLuffy = runnerCenter - cam.transform.position;
             camToLuffy.y = 0f;
 
@@ -823,7 +879,6 @@ public class WaterRescueManager : NetworkBehaviour
 
         GameObject prefab = rescueSceneLaboonPrefab != null ? rescueSceneLaboonPrefab : GetLaboonPrefab();
 
-        // 1. Use fixed world transforms ONLY if explicitly configured in Inspector mode
         if (laboonPathMode == LaboonPathMode.FixedWorldTransforms)
         {
             if (waterRescueSceneLaboonPath == null)
@@ -838,7 +893,6 @@ public class WaterRescueManager : NetworkBehaviour
             }
         }
 
-        // 2. CameraRelativeAlwaysVisible (Default): Dynamically position Laboon directly behind Luffy facing towards Luffy & camera!
         var (startPos, endPos) = GetCameraRelativeLaboonPath(fallPosition);
         LaboonTravelVisual.SpawnAndTravel(
             prefab,
@@ -856,7 +910,6 @@ public class WaterRescueManager : NetworkBehaviour
     {
         GameObject prefabToUse = prototypeLaboonPrefab != null ? prototypeLaboonPrefab : GetLaboonPrefab();
 
-        // 1. Prioritize custom Prototype Laboon Path pairs (e.g. 1stPoint set up in Inspector!)
         LaboonPathPair chosenPair = GetClosestLaboonPathPair(targetRespawnPoint);
 
         if (chosenPair != null && chosenPair.startPoint != null && chosenPair.endPoint != null)
@@ -874,11 +927,9 @@ public class WaterRescueManager : NetworkBehaviour
                 prototypeLaboonPlayWhaleCall
             );
 
-            Debug.Log($"[WaterRescueManager] Spawning Prototype Laboon travel along custom path '{chosenPair.pathName}' near respawn point {targetRespawnPoint}.");
             return;
         }
 
-        // 2. Fallback to Camera-Relative travel if no custom path pair was configured
         var (startPos, endPos) = GetCameraRelativeLaboonPath(targetRespawnPoint);
         LaboonTravelVisual.SpawnAndTravel(
             prefabToUse,
@@ -890,7 +941,6 @@ public class WaterRescueManager : NetworkBehaviour
             playWhaleCall: prototypeLaboonPlayWhaleCall
         );
 
-        Debug.Log($"[WaterRescueManager] Spawning Prototype Laboon travel near target respawn point {targetRespawnPoint}.");
     }
 
     private IEnumerator ExecuteSaboteurWinSequence()
@@ -910,33 +960,26 @@ public class WaterRescueManager : NetworkBehaviour
     private void TeleportRunnerRpc(ulong runnerNetworkObjectId, Vector3 targetPosition)
     {
         if (NetworkManager.Singleton != null &&
+            NetworkManager.Singleton.SpawnManager != null &&
             NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(runnerNetworkObjectId, out NetworkObject netObj))
         {
-            var netTransform = netObj.GetComponent<Unity.Netcode.Components.NetworkTransform>();
-            if (netTransform != null)
-            {
-                netTransform.Teleport(targetPosition, netObj.transform.rotation, netObj.transform.localScale);
-            }
-            else
-            {
-                netObj.transform.position = targetPosition;
-            }
+            SafeTeleport(netObj, targetPosition, netObj.transform.rotation, netObj.transform.localScale);
 
             Rigidbody rb = netObj.GetComponent<Rigidbody>();
             if (rb != null)
             {
+                rb.isKinematic = false;
+                rb.useGravity = true;
                 rb.position = targetPosition;
-                if (!rb.isKinematic)
-                {
-                    rb.linearVelocity = Vector3.zero;
-                    rb.angularVelocity = Vector3.zero;
-                }
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
             }
 
-            if (netObj.IsOwner)
+            RunnerMovement movement = netObj.GetComponent<RunnerMovement>();
+            if (movement != null)
             {
-                RunnerMovement movement = netObj.GetComponent<RunnerMovement>();
-                if (movement != null)
+                movement.SetRescueLock(false);
+                if (netObj.IsOwner)
                 {
                     StartCoroutine(WaitForRunnerLanding(movement));
                 }
@@ -1007,7 +1050,6 @@ public class WaterRescueManager : NetworkBehaviour
 
         UnloadRescueSceneServer();
 
-        Debug.Log("[WaterRescueManager] Sequence finalized. Game timer resumed.");
     }
 
     private void LoadRescueSceneServer()
@@ -1108,10 +1150,17 @@ public class WaterRescueManager : NetworkBehaviour
 
                 if (cachedRunnerHUD != null) cachedRunnerHUD.SetActive(false);
                 if (cachedSaboteurHUD != null) cachedSaboteurHUD.SetActive(false);
+
+                isRescuePresentationActive = true;
             }
         }
         else
         {
+            if (!isRescuePresentationActive && cachedDisabledCameras.Count == 0)
+            {
+                return;
+            }
+
             StopRescueCameraTracking();
 
             if (underwaterVisualController == null) underwaterVisualController = UnderwaterVisualController.Instance ?? FindFirstObjectByType<UnderwaterVisualController>();
@@ -1125,37 +1174,76 @@ public class WaterRescueManager : NetworkBehaviour
             if (waterRescueCamera != null)
             {
                 waterRescueCamera.enabled = false;
-            }
-
-            bool restoredAny = false;
-            foreach (Camera cam in cachedDisabledCameras)
-            {
-                if (cam != null)
+                if (waterRescueCamera.gameObject.scene.name == waterRescueSceneName)
                 {
-                    cam.enabled = true;
-                    restoredAny = true;
+                    waterRescueCamera = null;
                 }
             }
-            cachedDisabledCameras.Clear();
 
-            if (!restoredAny)
+            if (underwaterVisualController != null && underwaterVisualController.gameObject.scene.name == waterRescueSceneName)
             {
-                Camera fallbackCam = Camera.main;
-                if (fallbackCam != null && fallbackCam != waterRescueCamera)
+                underwaterVisualController = null;
+            }
+
+            if (waterRescueSceneLaboonPath != null && waterRescueSceneLaboonPath.gameObject.scene.name == waterRescueSceneName)
+            {
+                waterRescueSceneLaboonPath = null;
+            }
+
+            if (cachedDisabledCameras.Count > 0)
+            {
+                SaboteurCameraSwitcher sabSwitcher = SaboteurCameraSwitcher.Instance ?? FindFirstObjectByType<SaboteurCameraSwitcher>(FindObjectsInactive.Include);
+                foreach (Camera cam in cachedDisabledCameras)
                 {
-                    fallbackCam.enabled = true;
-                }
-                else
-                {
-                    Camera[] anyCams = FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-                    foreach (Camera c in anyCams)
+                    if (cam != null)
                     {
-                        if (c != waterRescueCamera)
+
+                        if (sabSwitcher != null && sabSwitcher.IsPhysicalCCTVCamera(cam))
                         {
-                            c.enabled = true;
-                            break;
+                            cam.gameObject.SetActive(true);
+                            cam.enabled = false;
+                            continue;
                         }
+
+                        cam.gameObject.SetActive(true);
+                        cam.enabled = true;
                     }
+                }
+                cachedDisabledCameras.Clear();
+            }
+
+            isRescuePresentationActive = false;
+
+            NetworkPlayerRole localRole = FindLocalPlayerRole();
+            if (localRole != null && localRole.IsSaboteur())
+            {
+                SaboteurCameraSwitcher sabSwitcher = FindFirstObjectByType<SaboteurCameraSwitcher>(FindObjectsInactive.Include);
+                if (sabSwitcher != null)
+                {
+                    Vector3 respawnPos = currentFallData.nearestSafeGround;
+                    if (respawnPos == Vector3.zero && GameManager.Instance != null && GameManager.Instance.GetRunnerSpawnPoint() != null)
+                    {
+                        respawnPos = GameManager.Instance.GetRunnerSpawnPoint().position;
+                    }
+                    int targetCamIndex = GetRespawnCameraIndex(respawnPos);
+                    sabSwitcher.RecoverAfterRescue(respawnPos, targetCamIndex);
+                }
+
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            else if (localRole != null && localRole.IsRunner())
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
+            WaterRescueUI[] allRescueUIs = FindObjectsByType<WaterRescueUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var rui in allRescueUIs)
+            {
+                if (rui != null)
+                {
+                    rui.ForceHideUI();
                 }
             }
 
@@ -1228,11 +1316,6 @@ public class WaterRescueManager : NetworkBehaviour
         return null;
     }
 
-    /// <summary>
-    /// Chooses the respawn ground position for the Runner.
-    /// Prefers the closest fixed respawn point near the water fall point.
-    /// If none are configured, falls back to procedural safe ground detection.
-    /// </summary>
     public Vector3 FindBestRespawnGround(Vector3 fallPosition)
     {
         Transform bestFixed = GetClosestFixedRespawnPointTransform(fallPosition);
@@ -1243,29 +1326,21 @@ public class WaterRescueManager : NetworkBehaviour
             {
                 pos.y += runnerWinSpawnHeight;
             }
-            Debug.Log($"[WaterRescueManager] Selected closest fixed respawn point: '{bestFixed.name}' at {pos} for water fall at {fallPosition}.");
+
             return pos;
         }
 
         return FindNearestSafeGround(fallPosition);
     }
 
-    /// <summary>
-    /// Returns true if an active fixed respawn point is configured and will be used for this fall position.
-    /// </summary>
     public bool HasActiveFixedRespawnPoint(Vector3 fallPosition)
     {
         return GetClosestFixedRespawnPointTransform(fallPosition) != null;
     }
 
-    /// <summary>
-    /// Searches for the closest fixed respawn point transform to the given water fall position.
-    /// Supports points assigned directly in the inspector list, FixedRespawnPoint components in scene,
-    /// or children under a GameObject named 'FixedRespawnPoints'.
-    /// </summary>
     public Transform GetClosestFixedRespawnPointTransform(Vector3 fallPosition)
     {
-        // 1. Check inspector-assigned fixed respawn points list
+
         if (fixedRespawnPoints != null && fixedRespawnPoints.Count > 0)
         {
             Transform best = null;
@@ -1283,7 +1358,6 @@ public class WaterRescueManager : NetworkBehaviour
             if (best != null) return best;
         }
 
-        // 2. Check scene for any FixedRespawnPoint components
         FixedRespawnPoint[] sceneFixedPoints = FindObjectsByType<FixedRespawnPoint>(FindObjectsSortMode.None);
         if (sceneFixedPoints != null && sceneFixedPoints.Length > 0)
         {
@@ -1302,7 +1376,6 @@ public class WaterRescueManager : NetworkBehaviour
             if (best != null) return best;
         }
 
-        // 3. Check for a parent GameObject named 'FixedRespawnPoints'
         GameObject pointsContainer = GameObject.Find("FixedRespawnPoints");
         if (pointsContainer != null && pointsContainer.transform.childCount > 0)
         {
@@ -1324,12 +1397,67 @@ public class WaterRescueManager : NetworkBehaviour
         return null;
     }
 
-    /// <summary>
-    /// Selects the Prototype Laboon path pair whose trajectory/start point is closest to the given fall position.
-    /// </summary>
+    public int GetRespawnCameraIndex(Vector3 respawnGroundPos)
+    {
+        if (respawnGroundPos == Vector3.zero) return -1;
+
+        if (respawnCameraMappings != null && respawnCameraMappings.Count > 0)
+        {
+            float minSqr = float.MaxValue;
+            int bestCamIndex = -1;
+            foreach (var mapping in respawnCameraMappings)
+            {
+                if (mapping.respawnPoint != null)
+                {
+                    float sqr = (mapping.respawnPoint.position - respawnGroundPos).sqrMagnitude;
+                    if (sqr < 400f && sqr < minSqr)
+                    {
+                        minSqr = sqr;
+                        if (mapping.cctvCameraIndex >= 0)
+                        {
+                            bestCamIndex = mapping.cctvCameraIndex;
+                        }
+                        else if (mapping.cctvCameraNumber > 0)
+                        {
+                            bestCamIndex = mapping.cctvCameraNumber - 1;
+                        }
+                    }
+                }
+            }
+            if (bestCamIndex >= 0) return bestCamIndex;
+        }
+
+        FixedRespawnPoint[] sceneFixedPoints = FindObjectsByType<FixedRespawnPoint>(FindObjectsSortMode.None);
+        if (sceneFixedPoints != null && sceneFixedPoints.Length > 0)
+        {
+            float minSqr = float.MaxValue;
+            int bestCamIndex = -1;
+            foreach (var sfp in sceneFixedPoints)
+            {
+                if (sfp == null) continue;
+                float sqr = (sfp.transform.position - respawnGroundPos).sqrMagnitude;
+                if (sqr < 400f && sqr < minSqr)
+                {
+                    minSqr = sqr;
+                    if (sfp.cctvCameraIndex >= 0)
+                    {
+                        bestCamIndex = sfp.cctvCameraIndex;
+                    }
+                    else if (sfp.cctvCameraNumber > 0)
+                    {
+                        bestCamIndex = sfp.cctvCameraNumber - 1;
+                    }
+                }
+            }
+            if (bestCamIndex >= 0) return bestCamIndex;
+        }
+
+        return -1;
+    }
+
     public LaboonPathPair GetClosestLaboonPathPair(Vector3 referencePoint)
     {
-        // Check for container GameObjects if inspector list is empty
+
         if (prototypeLaboonPaths == null || prototypeLaboonPaths.Count == 0)
         {
             GameObject container = GameObject.Find("PairPoints") ?? GameObject.Find("PrototypeLaboonPaths");
@@ -1400,7 +1528,7 @@ public class WaterRescueManager : NetworkBehaviour
 
     private void OnDrawGizmosSelected()
     {
-        // 1. Draw Fixed Respawn Points in Cyan
+
         if (fixedRespawnPoints != null)
         {
             Gizmos.color = new Color(0.1f, 0.9f, 0.95f, 0.9f);
@@ -1412,7 +1540,6 @@ public class WaterRescueManager : NetworkBehaviour
             }
         }
 
-        // 2. Draw Prototype Laboon Paths in Yellow/Green/Red
         if (prototypeLaboonPaths != null)
         {
             foreach (var pair in prototypeLaboonPaths)
@@ -1751,15 +1878,7 @@ public class WaterRescueManager : NetworkBehaviour
             NetworkManager.Singleton.SpawnManager != null &&
             NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(runnerNetworkObjectId, out NetworkObject netObj))
         {
-            var netTransform = netObj.GetComponent<Unity.Netcode.Components.NetworkTransform>();
-            if (netTransform != null)
-            {
-                netTransform.Teleport(position, netObj.transform.rotation, netObj.transform.localScale);
-            }
-            else
-            {
-                netObj.transform.position = position;
-            }
+            SafeTeleport(netObj, position, netObj.transform.rotation, netObj.transform.localScale);
 
             Rigidbody rb = netObj.GetComponent<Rigidbody>();
             if (rb != null)
@@ -1771,6 +1890,38 @@ public class WaterRescueManager : NetworkBehaviour
                 }
             }
         }
+    }
+
+    private void SafeTeleport(NetworkObject netObj, Vector3 position, Quaternion rotation, Vector3 scale)
+    {
+        if (netObj == null) return;
+
+        var netTransform = netObj.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+        if (netTransform != null)
+        {
+
+            bool canAttemptTeleport = netObj.IsOwner || (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer && !netTransform.IsOwner);
+            if (canAttemptTeleport)
+            {
+                try
+                {
+                    netTransform.Teleport(position, rotation, scale);
+                    return;
+                }
+                catch
+                {
+
+                }
+            }
+            else
+            {
+
+                return;
+            }
+        }
+
+        netObj.transform.position = position;
+        netObj.transform.rotation = rotation;
     }
 
     private Transform FindRescueRunnerSpawnPoint()

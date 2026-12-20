@@ -1,4 +1,4 @@
-﻿using Unity.Burst;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -57,7 +57,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             v2 += Origin;
             v3 += Origin;
 
-            // prepare data    
+            
             float3 v21 = v2 - v1; float3 p1 = p - v1;
             float3 v32 = v3 - v2; float3 p2 = p - v2;
             float3 v13 = v1 - v3; float3 p3 = p - v3;
@@ -65,18 +65,18 @@ namespace Digger.Modules.Core.Sources.Jobs
 
             orthogonality = math.dot(nor, p1);
 
-            return  // inside/outside prism test    
+            return  
                     math.sign(math.dot(math.cross(v21, nor), p1)) +
                     math.sign(math.dot(math.cross(v32, nor), p2)) +
                     math.sign(math.dot(math.cross(v13, nor), p3)) < 2.0f
                     ?
-                    // 3 edges    
+                    
                     math.min(math.min(
                     dot2(v21 * math.clamp(math.dot(v21, p1) / dot2(v21), 0.0f, 1.0f) - p1),
                     dot2(v32 * math.clamp(math.dot(v32, p2) / dot2(v32), 0.0f, 1.0f) - p2)),
                     dot2(v13 * math.clamp(math.dot(v13, p3) / dot2(v13), 0.0f, 1.0f) - p3))
                     :
-                    // 1 face    
+                    
                     math.dot(nor, p1) * math.dot(nor, p1) / dot2(nor);
         }
 

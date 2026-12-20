@@ -20,22 +20,34 @@ public class PushBlastAbility : NetworkBehaviour
     [Header("Energy")]
     [SerializeField] private float energyCost = 20f;
 
+    [Header("Ability Status")]
+    [SerializeField] private bool isAbilityEnabled = false;
+
     [Header("References")]
     [SerializeField] private SaboteurEnergy energy;
 
-    private bool blastInProgress;
+    public float EnergyCost => energyCost;
+    public bool IsAbilityEnabled => isAbilityEnabled;
+
+    private int activeBlastCount = 0;
 
     public void Activate(Vector3 position)
     {
+        if (!isAbilityEnabled)
+            return;
         if (GameManager.Instance != null &&
             !GameManager.Instance.IsPlaying())
         {
             return;
         }
 
-        if (!IsServer ||
-            blastInProgress ||
-            energy == null)
+        if (!IsServer || energy == null)
+        {
+            return;
+        }
+
+        SaboteurAbilityRestriction restriction = GetComponent<SaboteurAbilityRestriction>();
+        if (restriction != null && restriction.IsTargetInsideDenialRadius(position))
         {
             return;
         }
@@ -48,7 +60,7 @@ public class PushBlastAbility : NetworkBehaviour
 
     private IEnumerator BlastSequence(Vector3 position)
     {
-        blastInProgress = true;
+        activeBlastCount++;
 
         ShowWarningRpc(position);
 
@@ -57,13 +69,13 @@ public class PushBlastAbility : NetworkBehaviour
         if (GameManager.Instance != null &&
             !GameManager.Instance.IsPlaying())
         {
-            blastInProgress = false;
+            activeBlastCount = Mathf.Max(0, activeBlastCount - 1);
             yield break;
         }
 
         PerformBlast(position);
 
-        blastInProgress = false;
+        activeBlastCount = Mathf.Max(0, activeBlastCount - 1);
     }
 
     [Rpc(SendTo.Everyone)]
@@ -144,6 +156,11 @@ public class PushBlastAbility : NetworkBehaviour
 
             if (netObj != null)
             {
+                if (MatchScoreManager.Instance != null)
+                {
+                    MatchScoreManager.Instance.RegisterPushBlastHit();
+                }
+
                 ApplyPushBlastRpc(
                     netObj.NetworkObjectId,
                     force,

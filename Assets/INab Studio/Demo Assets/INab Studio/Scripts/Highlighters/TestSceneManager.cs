@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,7 +14,7 @@ namespace Highlighters
 
         private int currentObjectActiveID = 0;
 
-        // Start is called before the first frame update
+        
         void Start()
         {
             foreach (var obj in objectsToShow)
@@ -25,7 +25,7 @@ namespace Highlighters
             if (objectsToShow.Count > 0) objectsToShow[0].SetActive(true);
         }
 
-        // Update is called once per frame
+        
         void Update()
         {
             if (objectsToShow.Count < 1) return;
@@ -50,7 +50,7 @@ namespace Highlighters
                 item.SetActive(false);
             }
 
-            //objectsToShow[currentObjectActiveID].SetActive(false);
+            
             currentObjectActiveID++;
             currentObjectActiveID = currentObjectActiveID % objectsToShow.Count;
 
@@ -64,7 +64,7 @@ namespace Highlighters
                 item.SetActive(false);
             }
 
-            //objectsToShow[currentObjectActiveID].SetActive(false);
+            
             currentObjectActiveID--;
             if (currentObjectActiveID < 0) currentObjectActiveID = objectsToShow.Count - 1;
 

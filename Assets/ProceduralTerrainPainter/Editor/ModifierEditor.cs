@@ -1,5 +1,5 @@
-﻿// Procedural Terrain Painter by Staggart Creations http://staggart.xyz
-// Copyright protected under Unity Asset Store EULA
+
+
 
 using System;
 using System.Collections.Generic;
@@ -30,7 +30,7 @@ namespace sc.terrain.proceduralpainter
         
         public static void RefreshModifiers()
         {
-            //No need to refresh, if scripts were recompiled, yes. In this case the static list will be null anyway
+            
             if (ModifierTypes != null) return;
             
             string[] enums = Enum.GetNames(typeof(Modifier.BlendMode));
@@ -65,7 +65,7 @@ namespace sc.terrain.proceduralpainter
                 {
                     exts.Add(t);
                     
-                    //Insert blank space in between camel case strings
+                    
                     string name = Regex.Replace(Regex.Replace(t.Name, "([a-z])([A-Z])", "$1 $2", RegexOptions.Compiled),
                         "([A-Z])([A-Z][a-z])", "$1 $2", RegexOptions.Compiled);
                     

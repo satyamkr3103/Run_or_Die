@@ -163,7 +163,7 @@ namespace Digger.Modules.Core.Editor.Operations
 
         private bool IsActionAllowedHere(RaycastHit hit, RaycastHit? hitTerrain)
         {
-            // Smooth action can be done only on Digger meshes (not on the terrain)
+            
             return !(hit.collider is TerrainCollider) &&
                    (!hitTerrain.HasValue || Vector3.Distance(hitTerrain.Value.point, hit.point) > 0.2f);
         }

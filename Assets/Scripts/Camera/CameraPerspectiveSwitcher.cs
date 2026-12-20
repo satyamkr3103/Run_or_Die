@@ -46,6 +46,10 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
     private Transform cachedTarget;
     private RunnerVisualVisibility cachedVisual;
 
+    private CameraMode savedPreRescueMode = CameraMode.ThirdPerson;
+    private bool isForcedDuringRescue = false;
+    private bool subscribedToRescue = false;
+
     public event System.Action<CameraMode> OnPerspectiveChanged;
     public event System.Action<bool> OnLocalMeshVisibilityChanged;
 
@@ -74,19 +78,103 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
     {
         inputActions.Player.Enable();
         inputActions.Player.ToggleCamera.performed += OnToggleCameraInput;
+        TrySubscribeRescueEvents();
     }
 
     private void OnDisable()
     {
+        UnsubscribeRescueEvents();
         inputActions.Player.ToggleCamera.performed -= OnToggleCameraInput;
         inputActions.Player.Disable();
+    }
+
+    private void OnDestroy()
+    {
+        UnsubscribeRescueEvents();
     }
 
     private void Start()
     {
         FindCameraComponents();
+        TrySubscribeRescueEvents();
         ApplyCameraMode(currentMode);
         OnPerspectiveChanged?.Invoke(currentMode);
+    }
+
+    private void TrySubscribeRescueEvents()
+    {
+        if (subscribedToRescue || WaterRescueManager.Instance == null)
+            return;
+
+        WaterRescueManager.Instance.OnRescueStarted -= HandleRescueStarted;
+        WaterRescueManager.Instance.OnRescueStarted += HandleRescueStarted;
+        WaterRescueManager.Instance.OnRescueEnded -= HandleRescueEnded;
+        WaterRescueManager.Instance.OnRescueEnded += HandleRescueEnded;
+        WaterRescueManager.Instance.OnRescueStateChanged -= HandleRescueStateChanged;
+        WaterRescueManager.Instance.OnRescueStateChanged += HandleRescueStateChanged;
+        subscribedToRescue = true;
+    }
+
+    private void UnsubscribeRescueEvents()
+    {
+        if (!subscribedToRescue || WaterRescueManager.Instance == null)
+            return;
+
+        WaterRescueManager.Instance.OnRescueStarted -= HandleRescueStarted;
+        WaterRescueManager.Instance.OnRescueEnded -= HandleRescueEnded;
+        WaterRescueManager.Instance.OnRescueStateChanged -= HandleRescueStateChanged;
+        subscribedToRescue = false;
+    }
+
+    private void HandleRescueStarted(WaterFallData fallData)
+    {
+        ForceThirdPersonForRescue();
+    }
+
+    private void HandleRescueStateChanged(WaterRescueState newState)
+    {
+        if (newState == WaterRescueState.Falling ||
+            newState == WaterRescueState.Drowning ||
+            newState == WaterRescueState.Contest ||
+            newState == WaterRescueState.RunnerWinning ||
+            newState == WaterRescueState.SaboteurWinning ||
+            newState == WaterRescueState.LaboonRescue ||
+            newState == WaterRescueState.ReturningToGame)
+        {
+            ForceThirdPersonForRescue();
+        }
+        else if (newState == WaterRescueState.None || newState == WaterRescueState.Complete)
+        {
+            RestorePerspectiveAfterRescue();
+        }
+    }
+
+    private void HandleRescueEnded()
+    {
+        RestorePerspectiveAfterRescue();
+    }
+
+    private void ForceThirdPersonForRescue()
+    {
+        if (isForcedDuringRescue)
+            return;
+
+        savedPreRescueMode = GetTargetMode();
+        isForcedDuringRescue = true;
+
+        if (savedPreRescueMode == CameraMode.FirstPerson)
+        {
+            SetCameraMode(CameraMode.ThirdPerson, smooth: false);
+        }
+    }
+
+    private void RestorePerspectiveAfterRescue()
+    {
+        if (!isForcedDuringRescue)
+            return;
+
+        isForcedDuringRescue = false;
+        SetCameraMode(savedPreRescueMode, smooth: false);
     }
 
     private void OnToggleCameraInput(InputAction.CallbackContext context)
@@ -99,6 +187,11 @@ public class CameraPerspectiveSwitcher : MonoBehaviour
 
     private void Update()
     {
+        if (!subscribedToRescue)
+        {
+            TrySubscribeRescueEvents();
+        }
+
         if (transitionState != TransitionState.None)
         {
             UpdateTransition();

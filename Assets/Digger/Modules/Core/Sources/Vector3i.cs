@@ -292,7 +292,7 @@ namespace Digger.Modules.Core.Sources
                 if (i == 2)
                     return z;
 
-                // ReSharper disable once HeapView.ObjectAllocation.Evident
+                
                 throw new ArgumentOutOfRangeException(string.Format("There is no value at {0} index.", i));
             }
             set {
@@ -303,7 +303,7 @@ namespace Digger.Modules.Core.Sources
                 if (i == 2)
                     z = value;
 
-                // ReSharper disable once HeapView.ObjectAllocation.Evident
+                
                 throw new ArgumentOutOfRangeException(string.Format("There is no value at {0} index.", i));
             }
         }

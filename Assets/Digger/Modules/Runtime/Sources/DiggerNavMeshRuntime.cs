@@ -13,10 +13,10 @@ using UnityEditor;
 
 namespace Digger.Modules.Runtime.Sources
 {
-    /// <summary>
-    /// This class contains some high-level methods to update NavMesh at runtime.
-    /// </summary>
-    /// <see cref="DiggerNavMeshUsageExample">Example of use</see>
+    
+    
+    
+    
     [AddComponentMenu("Digger/Digger NavMesh Runtime")]
     public class DiggerNavMeshRuntime : MonoBehaviour
     {
@@ -38,9 +38,9 @@ namespace Digger.Modules.Runtime.Sources
             boundsPerSurface = new Bounds[surfaces.Length];
         }
 
-        /// <summary>
-        /// Collects all NavMesh sources in the world. This should be called once, and only once, in the Start method of another MonoBehavior.
-        /// </summary>
+        
+        
+        
         public void CollectNavMeshSources()
         {
             var methodCollectSources = typeof(NavMeshSurface).GetMethod("CollectSources", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -87,21 +87,21 @@ namespace Digger.Modules.Runtime.Sources
             }
         }
 
-        /// <summary>
-        /// Incrementally and asynchronously updates the NavMesh. Call this when you want the NavMesh to be refreshed, but avoid calling this every frame
-        /// to limit the impact on performance.
-        /// </summary>
+        
+        
+        
+        
         public void UpdateNavMeshAsync()
         {
             RefreshNavMeshSources();
             StartCoroutine(UpdateNavMeshCoroutine(null));
         }
 
-        /// <summary>
-        /// Incrementally and asynchronously updates the NavMesh. Call this when you want the NavMesh to be refreshed, but avoid calling this every frame
-        /// to limit the impact on performance.
-        /// </summary>
-        /// <param name="callback">Callback method to be invoked once NavMesh has been updated</param>
+        
+        
+        
+        
+        
         public void UpdateNavMeshAsync(Action callback)
         {
             RefreshNavMeshSources();

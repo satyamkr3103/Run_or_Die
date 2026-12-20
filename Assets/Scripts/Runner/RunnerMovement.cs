@@ -35,6 +35,8 @@ public class RunnerMovement : NetworkBehaviour
     private bool rescueLocked;
     private float knockbackTimer;
     private float jumpCooldownTimer;
+    private float jumpBufferTimer;
+    private float coyoteTimer;
 
     private void Awake()
     {
@@ -60,6 +62,8 @@ public class RunnerMovement : NetworkBehaviour
         {
             moveInput = Vector2.zero;
             IsSprinting = false;
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
 
             DisableInput();
 
@@ -69,7 +73,7 @@ public class RunnerMovement : NetworkBehaviour
                 grapple.SetRescueLock(true);
             }
 
-            if (rb != null && !rb.isKinematic)
+            if (IsOwner && rb != null && !rb.isKinematic)
             {
                 rb.useGravity = false;
                 rb.linearVelocity = new Vector3(0f, -2.5f, 0f);
@@ -77,7 +81,7 @@ public class RunnerMovement : NetworkBehaviour
         }
         else
         {
-            if (rb != null && !rb.isKinematic)
+            if (IsOwner && rb != null && !rb.isKinematic)
             {
                 rb.useGravity = true;
             }
@@ -110,7 +114,25 @@ public class RunnerMovement : NetworkBehaviour
         base.OnNetworkSpawn();
 
         if (!IsOwner)
+        {
+            if (rb != null)
+            {
+                rb.isKinematic = true;
+                rb.useGravity = false;
+                rb.interpolation = RigidbodyInterpolation.None;
+            }
             return;
+        }
+
+        if (rb != null)
+        {
+            rb.isKinematic = false;
+            rb.useGravity = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
 
         if (playerRole == null)
             return;
@@ -173,6 +195,7 @@ public class RunnerMovement : NetworkBehaviour
 
         inputEnabled = false;
         moveInput = Vector2.zero;
+        jumpBufferTimer = 0f;
     }
 
     private void SetupCamera()
@@ -221,6 +244,7 @@ public class RunnerMovement : NetworkBehaviour
         {
             moveInput = Vector2.zero;
             IsSprinting = false;
+            jumpBufferTimer = 0f;
             return;
         }
 
@@ -233,12 +257,42 @@ public class RunnerMovement : NetworkBehaviour
             inputActions.Player.Move.ReadValue<Vector2>();
 
         IsSprinting = CheckSprintInput();
+
+        if (jumpCooldownTimer > 0f)
+        {
+            jumpCooldownTimer -= Time.deltaTime;
+        }
+
+        if (inputActions.Player.Jump.WasPressedThisFrame())
+        {
+            jumpBufferTimer = 0.15f;
+        }
+
+        if (jumpBufferTimer > 0f)
+        {
+            jumpBufferTimer -= Time.deltaTime;
+        }
+
+        bool grounded = IsGrounded();
+        if (grounded)
+        {
+            coyoteTimer = 0.12f;
+        }
+        else if (coyoteTimer > 0f)
+        {
+            coyoteTimer -= Time.deltaTime;
+        }
+
+        if (jumpBufferTimer > 0f && (grounded || coyoteTimer > 0f) && jumpCooldownTimer <= 0f)
+        {
+            ExecuteJump();
+        }
     }
 
     private bool CheckSprintInput()
     {
-        if (!IsMoving)
-            return false;
+        if (inputActions != null && inputActions.Player.Run.IsPressed())
+            return true;
 
         Keyboard keyboard = Keyboard.current;
         return keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
@@ -249,9 +303,14 @@ public class RunnerMovement : NetworkBehaviour
         if (rb == null)
             return;
 
-        if (jumpCooldownTimer > 0f)
+        if (!IsOwner)
         {
-            jumpCooldownTimer -= Time.fixedDeltaTime;
+            if (!rb.isKinematic)
+            {
+                rb.isKinematic = true;
+                rb.useGravity = false;
+            }
+            return;
         }
 
         if (knockbackTimer > 0f)
@@ -271,13 +330,24 @@ public class RunnerMovement : NetworkBehaviour
             }
         }
 
-        if (!IsOwner || !CanControl())
+        if (!CanControl())
         {
             if (rescueLocked && rb != null && !rb.isKinematic)
             {
                 rb.linearVelocity = new Vector3(0f, -2.5f, 0f);
             }
+            else if (rb != null && !rb.isKinematic && IsGrounded() && rb.linearVelocity.y < 0f)
+            {
+                Vector3 vel = rb.linearVelocity;
+                vel.y = 0f;
+                rb.linearVelocity = vel;
+            }
             return;
+        }
+
+        if (jumpBufferTimer > 0f && (IsGrounded() || coyoteTimer > 0f) && jumpCooldownTimer <= 0f)
+        {
+            ExecuteJump();
         }
 
         Move();
@@ -399,22 +469,26 @@ public class RunnerMovement : NetworkBehaviour
         if (!IsOwner || !CanControl())
             return;
 
-        if (!IsGrounded())
-            return;
+        jumpBufferTimer = 0.15f;
 
-        if (jumpCooldownTimer > 0f || rb.linearVelocity.y > 0f)
+        if ((IsGrounded() || coyoteTimer > 0f) && jumpCooldownTimer <= 0f)
+        {
+            ExecuteJump();
+        }
+    }
+
+    private void ExecuteJump()
+    {
+        if (rb == null)
             return;
 
         Vector3 velocity = rb.linearVelocity;
-        velocity.y = 0f;
+        velocity.y = jumpForce;
         rb.linearVelocity = velocity;
 
-        rb.AddForce(
-            Vector3.up * jumpForce,
-            ForceMode.Impulse
-        );
-
         jumpCooldownTimer = jumpCooldown;
+        jumpBufferTimer = 0f;
+        coyoteTimer = 0f;
 
         GameAudio.PlayJump(transform.position);
         OnJumped?.Invoke();
@@ -430,11 +504,29 @@ public class RunnerMovement : NetworkBehaviour
 
         Vector3 rayStart = transform.position + Vector3.up * 0.25f;
         float rayDist = groundCheckDistance + 0.25f;
+        float sphereRadius = 0.2f;
+
+        if (Physics.SphereCast(
+            rayStart,
+            sphereRadius,
+            Vector3.down,
+            out RaycastHit hit,
+            rayDist - sphereRadius,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore))
+        {
+            float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
+            if (groundAngle <= maxGroundAngle)
+            {
+                if (hit.collider.GetComponentInParent<GroundSurface>() != null || hit.normal.y > 0.4f)
+                    return true;
+            }
+        }
 
         if (!Physics.Raycast(
             rayStart,
             Vector3.down,
-            out RaycastHit hit,
+            out RaycastHit rayHit,
             rayDist,
             Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore))
@@ -442,13 +534,13 @@ public class RunnerMovement : NetworkBehaviour
             return false;
         }
 
-        float groundAngle = Vector3.Angle(hit.normal, Vector3.up);
-        if (groundAngle > maxGroundAngle)
+        float directGroundAngle = Vector3.Angle(rayHit.normal, Vector3.up);
+        if (directGroundAngle > maxGroundAngle)
             return false;
 
-        if (hit.collider.GetComponentInParent<GroundSurface>() != null)
+        if (rayHit.collider.GetComponentInParent<GroundSurface>() != null)
             return true;
 
-        return hit.normal.y > 0.5f;
+        return rayHit.normal.y > 0.4f;
     }
 }

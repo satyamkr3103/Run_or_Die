@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Unity.Netcode;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using TMPro;
 
 public class GameManager : NetworkBehaviour
@@ -38,14 +39,32 @@ public class GameManager : NetworkBehaviour
 
     [Header("Pre-Match Lobby / Waiting UI (Optional Canvas References)")]
     [SerializeField] private GameObject waitingPanel;
-    [SerializeField] private TMP_Text waitingStatusText;
+    [SerializeField] private TMP_Text lobbyTitleText;
+    [SerializeField] private TMP_Text roomCodeLabelText;
     [SerializeField] private TMP_Text roomCodeText;
+    [SerializeField] private TMP_Text waitingStatusText;
+    [SerializeField] private TMP_Text mainMenuButtonText;
     [SerializeField] private Button copyRoomCodeButton;
     [SerializeField] private Button startGameButton;
+    [SerializeField] private Button mainMenuButton;
+
+    [Header("Lobby Text Customization")]
+    [SerializeField] private string hostTitleText = "Host Game";
+    [SerializeField] private string joinGameTitleText = "Join Game";
+    [SerializeField] private string roomCodeLabelString = "Room Code";
+    [SerializeField] private string mainMenuButtonString = "Main Menu";
+    [SerializeField] private string hostWaitingStatusString = "Waiting for Saboteur to join (1/2)...";
+    [SerializeField] private string clientWaitingStatusString = "Connected to room! Waiting for Host to start...";
+    [SerializeField] private string hostReadyStatusString = "Saboteur Connected (2/2)! Host can press START GAME.";
+    [SerializeField] private string clientReadyStatusString = "Connected to room! Waiting for Host to start match...";
 
     [Header("Countdown UI (Optional Canvas References)")]
     [SerializeField] private GameObject countdownPanel;
     [SerializeField] private TMP_Text countdownText;
+
+    [Header("Match Result UI (Optional Canvas References)")]
+    [SerializeField] private GameObject matchResultPanel;
+    [SerializeField] private MatchResultUIController matchResultUIController;
 
     private NetworkVariable<GameState> gameState =
         new NetworkVariable<GameState>(
@@ -75,6 +94,32 @@ public class GameManager : NetworkBehaviour
 
         Instance = this;
 
+        if (GetComponent<MatchScoreManager>() == null)
+        {
+            gameObject.AddComponent<MatchScoreManager>();
+
+        }
+
+        if (GetComponent<SeagullDeliveryManager>() == null)
+        {
+            gameObject.AddComponent<SeagullDeliveryManager>();
+
+        }
+        if (GetComponent<SeagullDeliveryVisuals>() == null)
+        {
+            gameObject.AddComponent<SeagullDeliveryVisuals>();
+        }
+        if (GetComponent<SeagullDeliveryCameraPresenter>() == null)
+        {
+            gameObject.AddComponent<SeagullDeliveryCameraPresenter>();
+        }
+
+        if (NetworkSessionData.SelectedRole != NetworkRoleChoice.None)
+        {
+            soloTestMode = SoloTestMode.Disabled;
+
+        }
+
         unlockCursorAction = new InputAction(
             "Unlock Cursor",
             InputActionType.Button,
@@ -82,7 +127,60 @@ public class GameManager : NetworkBehaviour
         );
         unlockCursorAction.performed += OnUnlockCursor;
 
+        ResolveLobbyUIReferences();
         BindUIButtons();
+    }
+
+    private void ResolveLobbyUIReferences()
+    {
+        if (waitingPanel != null)
+        {
+            if (lobbyTitleText == null)
+            {
+                Transform t = waitingPanel.transform.Find("HostLobby");
+                if (t != null) lobbyTitleText = t.GetComponent<TMP_Text>();
+            }
+
+            if (roomCodeLabelText == null)
+            {
+                Transform t = waitingPanel.transform.Find("RoomCode Label");
+                if (t != null) roomCodeLabelText = t.GetComponent<TMP_Text>();
+            }
+
+            if (roomCodeText == null)
+            {
+                Transform t = waitingPanel.transform.Find("Room Code");
+                if (t != null) roomCodeText = t.GetComponent<TMP_Text>();
+            }
+
+            if (waitingStatusText == null)
+            {
+                Transform t = waitingPanel.transform.Find("WaitingStatusText");
+                if (t != null) waitingStatusText = t.GetComponent<TMP_Text>();
+            }
+
+            if (copyRoomCodeButton == null)
+            {
+                Transform t = waitingPanel.transform.Find("Copy");
+                if (t != null) copyRoomCodeButton = t.GetComponent<Button>();
+            }
+
+            if (startGameButton == null)
+            {
+                Transform t = waitingPanel.transform.Find("Start Game");
+                if (t != null) startGameButton = t.GetComponent<Button>();
+            }
+
+            if (mainMenuButton == null)
+            {
+                Transform t = waitingPanel.transform.Find("Back");
+                if (t != null)
+                {
+                    mainMenuButton = t.GetComponent<Button>();
+                    if (mainMenuButtonText == null) mainMenuButtonText = t.GetComponentInChildren<TMP_Text>();
+                }
+            }
+        }
     }
 
     private void OnEnable()
@@ -109,6 +207,11 @@ public class GameManager : NetworkBehaviour
             unlockCursorAction.Dispose();
         }
 
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+
         base.OnDestroy();
     }
 
@@ -125,6 +228,12 @@ public class GameManager : NetworkBehaviour
             copyRoomCodeButton.onClick.RemoveListener(CopyRoomCode);
             copyRoomCodeButton.onClick.AddListener(CopyRoomCode);
         }
+
+        if (mainMenuButton != null)
+        {
+            mainMenuButton.onClick.RemoveListener(ReturnToMainMenu);
+            mainMenuButton.onClick.AddListener(ReturnToMainMenu);
+        }
     }
 
     private void OnUnlockCursor(InputAction.CallbackContext context)
@@ -135,8 +244,33 @@ public class GameManager : NetworkBehaviour
 
     private void LockCursor()
     {
+        NetworkPlayerRole localRole = FindLocalPlayerRole();
+        if (localRole != null && localRole.IsSaboteur())
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            return;
+        }
+
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+    }
+
+    private NetworkPlayerRole FindLocalPlayerRole()
+    {
+        if (NetworkManager.Singleton != null &&
+            NetworkManager.Singleton.LocalClient != null &&
+            NetworkManager.Singleton.LocalClient.PlayerObject != null)
+        {
+            return NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<NetworkPlayerRole>();
+        }
+
+        NetworkPlayerRole[] roles = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
+        foreach (var r in roles)
+        {
+            if (r.IsOwner) return r;
+        }
+        return null;
     }
 
     public override void OnNetworkSpawn()
@@ -164,14 +298,17 @@ public class GameManager : NetworkBehaviour
             if (soloTestMode != SoloTestMode.Disabled)
             {
                 gameState.Value = GameState.ReadyToStart;
+
             }
             else if (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClientsIds.Count >= 2)
             {
                 gameState.Value = GameState.ReadyToStart;
+
             }
             else
             {
                 gameState.Value = GameState.WaitingForPlayers;
+
             }
         }
 
@@ -200,6 +337,7 @@ public class GameManager : NetworkBehaviour
 
     private void OnRelayJoinCodeGenerated(string joinCode)
     {
+
         UpdateRoomCodeDisplay();
     }
 
@@ -207,11 +345,14 @@ public class GameManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        int clientCount = NetworkManager.Singleton != null ? NetworkManager.Singleton.ConnectedClientsIds.Count : 1;
+
         if (gameState.Value == GameState.WaitingForPlayers)
         {
-            if (soloTestMode != SoloTestMode.Disabled || (NetworkManager.Singleton != null && NetworkManager.Singleton.ConnectedClientsIds.Count >= 2))
+            if (soloTestMode != SoloTestMode.Disabled || clientCount >= 2)
             {
                 gameState.Value = GameState.ReadyToStart;
+
             }
         }
     }
@@ -220,17 +361,21 @@ public class GameManager : NetworkBehaviour
     {
         if (!IsServer) return;
 
+        int clientCount = NetworkManager.Singleton != null ? NetworkManager.Singleton.ConnectedClientsIds.Count : 0;
+
         if (gameState.Value == GameState.ReadyToStart && soloTestMode == SoloTestMode.Disabled)
         {
-            if (NetworkManager.Singleton == null || NetworkManager.Singleton.ConnectedClientsIds.Count < 2)
+            if (clientCount < 2)
             {
                 gameState.Value = GameState.WaitingForPlayers;
+
             }
         }
     }
 
     private void OnGameStateChanged(GameState oldState, GameState newState)
     {
+
         UpdateUIState(newState);
     }
 
@@ -241,16 +386,43 @@ public class GameManager : NetworkBehaviour
 
     private void UpdateRoomCodeDisplay()
     {
+        if (roomCodeLabelText != null)
+        {
+            roomCodeLabelText.text = roomCodeLabelString;
+        }
+
         if (roomCodeText != null)
         {
-            string code = RelayManager.Instance != null ? RelayManager.Instance.JoinCode : "";
-            roomCodeText.text = !string.IsNullOrEmpty(code) ? code : "Creating...";
+            bool isHost = IsServer;
+            if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening)
+            {
+                isHost = NetworkSessionData.ConnectionMode != NetworkConnectionMode.Client &&
+                         NetworkSessionData.SelectedRole != NetworkRoleChoice.SaboteurClient;
+            }
+
+            if (isHost)
+            {
+                string code = RelayManager.Instance != null ? RelayManager.Instance.JoinCode : "";
+                roomCodeText.text = !string.IsNullOrEmpty(code) ? code : "Creating...";
+            }
+            else
+            {
+                string code = !string.IsNullOrEmpty(NetworkSessionData.TargetRoomCode)
+                    ? NetworkSessionData.TargetRoomCode
+                    : (RelayManager.Instance != null ? RelayManager.Instance.JoinCode : "");
+                roomCodeText.text = !string.IsNullOrEmpty(code) ? code : "Connected";
+            }
         }
     }
 
     public void CopyRoomCode()
     {
         string code = RelayManager.Instance != null ? RelayManager.Instance.JoinCode : "";
+        if (string.IsNullOrEmpty(code) && !string.IsNullOrEmpty(NetworkSessionData.TargetRoomCode))
+        {
+            code = NetworkSessionData.TargetRoomCode;
+        }
+
         if (!string.IsNullOrEmpty(code))
         {
             GUIUtility.systemCopyBuffer = code;
@@ -266,6 +438,32 @@ public class GameManager : NetworkBehaviour
                 waitingStatusText.text = "<color=#FFAA00>Join code not ready yet...</color>";
             }
         }
+    }
+
+    public void ReturnToMainMenu()
+    {
+
+        if (NetworkManager.Singleton != null)
+        {
+            if (NetworkManager.Singleton.IsServer || NetworkManager.Singleton.IsClient)
+            {
+                NetworkManager.Singleton.Shutdown();
+            }
+            Destroy(NetworkManager.Singleton.gameObject);
+        }
+
+        if (RelayManager.Instance != null)
+        {
+            RelayManager.Instance.ResetRelay();
+        }
+
+        NetworkSessionData.Reset();
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        Time.timeScale = 1.0f;
+
+        SceneManager.LoadScene("MainMenu");
     }
 
     public void RequestStartGame()
@@ -318,6 +516,25 @@ public class GameManager : NetworkBehaviour
         countdownRemaining.Value = 0f;
         gameState.Value = GameState.Playing;
 
+        if (MatchScoreManager.Instance != null && IsServer)
+        {
+            MatchScoreManager.Instance.ResetMatchStatistics();
+        }
+
+        if (SeagullDeliveryManager.Instance != null && IsServer)
+        {
+            SeagullDeliveryManager.Instance.ResetDeliveryState();
+        }
+
+        TriggerBombAbility[] bombAbilities = FindObjectsByType<TriggerBombAbility>(FindObjectsSortMode.None);
+        foreach (TriggerBombAbility ability in bombAbilities)
+        {
+            if (ability != null)
+            {
+                ability.ResetUsage();
+            }
+        }
+
         if (gameTimer != null)
         {
             gameTimer.StartTimer();
@@ -328,6 +545,28 @@ public class GameManager : NetworkBehaviour
 
     private void UpdateUIState(GameState state)
     {
+        bool isHost = IsServer;
+        if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsListening)
+        {
+            isHost = NetworkSessionData.ConnectionMode != NetworkConnectionMode.Client &&
+                     NetworkSessionData.SelectedRole != NetworkRoleChoice.SaboteurClient;
+        }
+
+        if (lobbyTitleText != null)
+        {
+            lobbyTitleText.text = isHost ? hostTitleText : joinGameTitleText;
+        }
+
+        if (roomCodeLabelText != null)
+        {
+            roomCodeLabelText.text = roomCodeLabelString;
+        }
+
+        if (mainMenuButtonText != null)
+        {
+            mainMenuButtonText.text = mainMenuButtonString;
+        }
+
         switch (state)
         {
             case GameState.WaitingForPlayers:
@@ -335,10 +574,13 @@ public class GameManager : NetworkBehaviour
                 if (countdownPanel != null) countdownPanel.SetActive(false);
                 if (waitingStatusText != null)
                 {
-                    waitingStatusText.text = "<color=#FFAA00>Waiting for Saboteur to join (1/2)...</color>";
+                    waitingStatusText.text = isHost
+                        ? $"<color=#FFAA00>{hostWaitingStatusString}</color>"
+                        : $"<color=#00FF88>{clientWaitingStatusString}</color>";
                 }
                 if (startGameButton != null)
                 {
+                    startGameButton.gameObject.SetActive(isHost);
                     startGameButton.interactable = false;
                 }
                 Cursor.lockState = CursorLockMode.None;
@@ -350,13 +592,21 @@ public class GameManager : NetworkBehaviour
                 if (countdownPanel != null) countdownPanel.SetActive(false);
                 if (waitingStatusText != null)
                 {
-                    waitingStatusText.text = soloTestMode != SoloTestMode.Disabled
-                        ? "<color=#00FF88>Solo Test Mode Active! Press START GAME to begin.</color>"
-                        : "<color=#00FF88>Saboteur Connected (2/2)! Host can press START GAME.</color>";
+                    if (isHost)
+                    {
+                        waitingStatusText.text = soloTestMode != SoloTestMode.Disabled
+                            ? "<color=#00FF88>Solo Test Mode Active! Press START GAME to begin.</color>"
+                            : $"<color=#00FF88>{hostReadyStatusString}</color>";
+                    }
+                    else
+                    {
+                        waitingStatusText.text = $"<color=#00FF88>{clientReadyStatusString}</color>";
+                    }
                 }
                 if (startGameButton != null)
                 {
-                    startGameButton.interactable = IsServer;
+                    startGameButton.gameObject.SetActive(isHost);
+                    startGameButton.interactable = isHost;
                 }
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
@@ -379,6 +629,11 @@ public class GameManager : NetworkBehaviour
             case GameState.SaboteurWon:
                 if (waitingPanel != null) waitingPanel.SetActive(false);
                 if (countdownPanel != null) countdownPanel.SetActive(false);
+                if (matchResultPanel != null) matchResultPanel.SetActive(true);
+                if (matchResultUIController != null && MatchScoreManager.Instance != null && MatchScoreManager.Instance.HasValidMatchResult)
+                {
+                    matchResultUIController.DisplayResult(MatchScoreManager.Instance.LastMatchResult);
+                }
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
                 break;
@@ -411,6 +666,11 @@ public class GameManager : NetworkBehaviour
         {
             gameTimer.StopTimer();
         }
+
+        if (MatchScoreManager.Instance != null)
+        {
+            MatchScoreManager.Instance.RegisterMatchOutcome(true);
+        }
     }
 
     public void RunnerLoses()
@@ -423,6 +683,11 @@ public class GameManager : NetworkBehaviour
         if (gameTimer != null)
         {
             gameTimer.StopTimer();
+        }
+
+        if (MatchScoreManager.Instance != null)
+        {
+            MatchScoreManager.Instance.RegisterMatchOutcome(false);
         }
     }
 
@@ -495,6 +760,14 @@ public class GameManager : NetworkBehaviour
         if (WaterRescueManager.Instance != null)
         {
             WaterRescueManager.Instance.ResetRescueState();
+        }
+    }
+
+    public void ResetSeagullDelivery()
+    {
+        if (SeagullDeliveryManager.Instance != null)
+        {
+            SeagullDeliveryManager.Instance.ResetDeliveryState();
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Unity.Burst;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
 using Unity.Mathematics;
@@ -28,7 +28,7 @@ namespace Digger.Modules.Core.Sources.Jobs
             var height = Heights[Utils.XYZToHeightIndex(pi, SizeVox)];
             var voxel = Voxels[index];
 
-            // Fix issue with previous versions of Digger (for retro-compatibility) where OnSurface was abusively set
+            
             if (voxel.Alteration == Voxel.OnSurface) {
                 var onSurface = Utils.IsOnSurface(pi, HeightmapScale.y, p.y + ChunkAltitude, SizeVox, Heights);
                 var onHole = Utils.IsOnHole(pi, SizeVox, Holes);

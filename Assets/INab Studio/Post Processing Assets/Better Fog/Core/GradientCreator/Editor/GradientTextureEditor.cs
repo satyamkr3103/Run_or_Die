@@ -115,8 +115,8 @@ namespace INab.BetterFog.Editor
                 catch
                 {
                     _editor = null;
-                    //Debug.LogException(e);
-                    //throw;
+                    
+                    
                 }
             }
 
@@ -128,8 +128,8 @@ namespace INab.BetterFog.Editor
                 }
                 catch
                 {
-                    //Debug.LogException(e);
-                    //throw;
+                    
+                    
                 }
             }
         }
@@ -144,8 +144,8 @@ namespace INab.BetterFog.Editor
                 }
                 catch
                 {
-                    //Debug.LogException(e);
-                    //throw;
+                    
+                    
                 }
             }
         }
@@ -160,8 +160,8 @@ namespace INab.BetterFog.Editor
                 }
                 catch
                 {
-                    //Debug.LogException(e);
-                    //throw;
+                    
+                    
                 }
             }
         }
@@ -176,8 +176,8 @@ namespace INab.BetterFog.Editor
                 }
                 catch
                 {
-                    //Debug.LogException(e);
-                    //throw;
+                    
+                    
                 }
             }
         }
@@ -192,8 +192,8 @@ namespace INab.BetterFog.Editor
                 }
                 catch
                 {
-                    //Debug.LogException(e);
-                    //throw;
+                    
+                    
                 }
             }
         }

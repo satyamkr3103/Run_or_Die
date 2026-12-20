@@ -16,7 +16,7 @@ namespace IdyllicFantasyNature
         [Tooltip("material of the vegetation objects")]
         [SerializeField] private Material[] _material;
 
-        // current world space position of the bending object 
+        
         private Vector3 _currentBendPosition;
 
         private void Update()
@@ -33,10 +33,10 @@ namespace IdyllicFantasyNature
             BendSettings();
         }
 
-        /// <summary>
-        /// the material gets the object position to know when to bend
-        /// only updates when player moves
-        /// </summary>
+        
+        
+        
+        
         void moveOnVegetation()
         {
             if (_currentBendPosition != _bendOrigin.position)
@@ -50,9 +50,9 @@ namespace IdyllicFantasyNature
             }
         }
 
-        /// <summary>
-        /// the material gets the bend settings
-        /// </summary>
+        
+        
+        
         void BendSettings()
         {
             for (int i = 0; i < _material.Length; i++)

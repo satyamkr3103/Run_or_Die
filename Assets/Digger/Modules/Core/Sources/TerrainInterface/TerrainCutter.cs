@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Unity.Collections;
@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Digger.Modules.Core.Sources.TerrainInterface
 {
-    [DefaultExecutionOrder(-11)] // Execute right before DiggerMasterRuntime to avoid issues when editing asynchronously
+    [DefaultExecutionOrder(-11)] 
     public class TerrainCutter : MonoBehaviour
     {
         private const int LargeFileBufferSize = 32768;
@@ -87,7 +87,7 @@ namespace Digger.Modules.Core.Sources.TerrainInterface
             sizeOfChunk = digger.SizeVox;
             sizeOfChunkHoles = sizeOfChunk / voxResolution;
             holesPerChunk = new Dictionary<Vector2i, HolesEntry>(100, new Vector2iComparer());
-            // force initialisation of holes texture
+            
             terrainData.SetHoles(0, 0, terrainData.GetHoles(0, 0, 1, 1));
         }
 
@@ -236,7 +236,7 @@ namespace Digger.Modules.Core.Sources.TerrainInterface
         public void OnExitPlayMode()
         {
             if (undoPlayMode == null) {
-                // This happens when a terrain is created at runtime (it never entered play mode)
+                
                 return;
             }
 

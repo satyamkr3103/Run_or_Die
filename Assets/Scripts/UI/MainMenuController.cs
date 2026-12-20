@@ -17,8 +17,19 @@ public class MainMenuController : MonoBehaviour
     [Header("Main Menu Buttons")]
     [SerializeField] private Button runnerButton;
     [SerializeField] private Button saboteurButton;
+    [SerializeField] private Button leaderboardButton;
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button quitButton;
+
+    [Header("Optional Leaderboard UI Controller Reference")]
+    [SerializeField] private LeaderboardUIController leaderboardUIController;
+
+    [Header("Player Name Modal (Optional / Auto-Triggered)")]
+    [SerializeField] private GameObject nameModalPanel;
+    [SerializeField] private TMP_InputField playerNameInputField;
+    [SerializeField] private Button confirmNameButton;
+    [SerializeField] private Button closeNameModalButton;
+    [SerializeField] private TMP_Text nameModalTitleText;
 
     [Header("Join Modal UI")]
     [SerializeField] private TMP_InputField roomCodeInputField;
@@ -41,6 +52,8 @@ public class MainMenuController : MonoBehaviour
     private float musicVol = 0.75f;
     private float envVol = 0.8f;
 
+    private NetworkRoleChoice pendingRoleChoice = NetworkRoleChoice.RunnerHost;
+
     private void Awake()
     {
         BindAllListeners();
@@ -52,6 +65,7 @@ public class MainMenuController : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        if (nameModalPanel != null) nameModalPanel.SetActive(false);
         if (joinModalPanel != null) joinModalPanel.SetActive(false);
         if (settingsPanel != null) settingsPanel.SetActive(false);
         if (mainButtonsPanel != null) mainButtonsPanel.SetActive(true);
@@ -64,7 +78,11 @@ public class MainMenuController : MonoBehaviour
     {
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            if (joinModalPanel != null && joinModalPanel.activeSelf)
+            if (nameModalPanel != null && nameModalPanel.activeSelf)
+            {
+                CloseNameModal();
+            }
+            else if (joinModalPanel != null && joinModalPanel.activeSelf)
             {
                 CloseJoinModal();
             }
@@ -77,7 +95,7 @@ public class MainMenuController : MonoBehaviour
 
     private void BindAllListeners()
     {
-        // Main buttons
+
         if (runnerButton != null)
         {
             runnerButton.onClick.RemoveListener(PlayAsRunner);
@@ -88,6 +106,12 @@ public class MainMenuController : MonoBehaviour
         {
             saboteurButton.onClick.RemoveListener(PlayAsSaboteur);
             saboteurButton.onClick.AddListener(PlayAsSaboteur);
+        }
+
+        if (leaderboardButton != null)
+        {
+            leaderboardButton.onClick.RemoveListener(OpenLeaderboard);
+            leaderboardButton.onClick.AddListener(OpenLeaderboard);
         }
 
         if (settingsButton != null)
@@ -102,7 +126,24 @@ public class MainMenuController : MonoBehaviour
             quitButton.onClick.AddListener(QuitGame);
         }
 
-        // Join modal buttons
+        if (confirmNameButton != null)
+        {
+            confirmNameButton.onClick.RemoveListener(ConfirmNameFromModal);
+            confirmNameButton.onClick.AddListener(ConfirmNameFromModal);
+        }
+
+        if (closeNameModalButton != null)
+        {
+            closeNameModalButton.onClick.RemoveListener(CloseNameModal);
+            closeNameModalButton.onClick.AddListener(CloseNameModal);
+        }
+
+        if (playerNameInputField != null)
+        {
+            playerNameInputField.onSubmit.RemoveListener(OnPlayerNameSubmitted);
+            playerNameInputField.onSubmit.AddListener(OnPlayerNameSubmitted);
+        }
+
         if (confirmJoinButton != null)
         {
             confirmJoinButton.onClick.RemoveListener(ConfirmJoinFromInput);
@@ -121,7 +162,12 @@ public class MainMenuController : MonoBehaviour
             closeJoinModalButton.onClick.AddListener(CloseJoinModal);
         }
 
-        // Settings buttons & sliders
+        if (roomCodeInputField != null)
+        {
+            roomCodeInputField.onValueChanged.RemoveListener(OnRoomCodeInputChanged);
+            roomCodeInputField.onValueChanged.AddListener(OnRoomCodeInputChanged);
+        }
+
         if (closeSettingsButton != null)
         {
             closeSettingsButton.onClick.RemoveListener(CloseSettings);
@@ -167,16 +213,20 @@ public class MainMenuController : MonoBehaviour
 
     public void PlayAsRunner()
     {
-        NetworkSessionData.SelectedRole = NetworkRoleChoice.RunnerHost;
-        NetworkSessionData.ConnectionMode = NetworkConnectionMode.Host;
-        NetworkSessionData.TargetRoomCode = "";
-        NetworkSessionData.TargetIp = "";
-
-        SceneManager.LoadScene(gameplaySceneName);
+        if (nameModalPanel != null)
+        {
+            pendingRoleChoice = NetworkRoleChoice.RunnerHost;
+            OpenNameModal("Enter Runner Name");
+        }
+        else
+        {
+            ExecutePlayAsRunner();
+        }
     }
 
     public void PlayAsSaboteurSolo()
     {
+
         NetworkSessionData.SelectedRole = NetworkRoleChoice.SaboteurClient;
         NetworkSessionData.ConnectionMode = NetworkConnectionMode.Host;
         NetworkSessionData.TargetRoomCode = "";
@@ -186,6 +236,114 @@ public class MainMenuController : MonoBehaviour
     }
 
     public void PlayAsSaboteur()
+    {
+        if (nameModalPanel != null)
+        {
+            pendingRoleChoice = NetworkRoleChoice.SaboteurClient;
+            OpenNameModal("Enter Saboteur Name");
+        }
+        else
+        {
+            OpenJoinModal();
+        }
+    }
+
+    private void OpenNameModal(string title)
+    {
+        SetMainButtonsInteractable(false);
+        if (nameModalTitleText != null) nameModalTitleText.text = title;
+        nameModalPanel.SetActive(true);
+
+        bool isRunner = pendingRoleChoice == NetworkRoleChoice.RunnerHost;
+        string roleKey = isRunner ? PlayerNameManager.PLAYER_PREFS_RUNNER_NAME_KEY : PlayerNameManager.PLAYER_PREFS_SABOTEUR_NAME_KEY;
+        string defaultRoleName = isRunner ? PlayerNameManager.DEFAULT_RUNNER_NAME : PlayerNameManager.DEFAULT_SABOTEUR_NAME;
+
+        string savedName = PlayerPrefs.GetString(roleKey, "");
+        if (string.IsNullOrWhiteSpace(savedName) || savedName == defaultRoleName)
+        {
+            savedName = PlayerPrefs.GetString(PlayerNameManager.PLAYER_PREFS_NAME_KEY, "");
+        }
+
+        if (string.IsNullOrWhiteSpace(savedName))
+        {
+            savedName = defaultRoleName;
+        }
+
+        if (playerNameInputField != null)
+        {
+            playerNameInputField.text = savedName;
+            playerNameInputField.Select();
+            playerNameInputField.ActivateInputField();
+        }
+    }
+
+    private void OnPlayerNameSubmitted(string input)
+    {
+        ConfirmNameFromModal();
+    }
+
+    public void ConfirmNameFromModal()
+    {
+        string chosenName = "";
+        if (playerNameInputField != null)
+        {
+            chosenName = playerNameInputField.text.Trim();
+        }
+
+        bool isRunner = pendingRoleChoice == NetworkRoleChoice.RunnerHost;
+        if (string.IsNullOrWhiteSpace(chosenName))
+        {
+            chosenName = isRunner ? PlayerNameManager.DEFAULT_RUNNER_NAME : PlayerNameManager.DEFAULT_SABOTEUR_NAME;
+        }
+
+        string roleKey = isRunner ? PlayerNameManager.PLAYER_PREFS_RUNNER_NAME_KEY : PlayerNameManager.PLAYER_PREFS_SABOTEUR_NAME_KEY;
+        PlayerPrefs.SetString(roleKey, chosenName);
+        PlayerPrefs.SetString(PlayerNameManager.PLAYER_PREFS_NAME_KEY, chosenName);
+        PlayerPrefs.Save();
+
+        if (PlayerNameManager.Instance != null)
+        {
+            if (isRunner)
+            {
+                PlayerNameManager.Instance.SetRunnerName(chosenName);
+            }
+            else
+            {
+                PlayerNameManager.Instance.SetSaboteurName(chosenName);
+            }
+            PlayerNameManager.Instance.SetLocalPlayerName(chosenName);
+        }
+
+        CloseNameModal();
+
+        if (isRunner)
+        {
+            ExecutePlayAsRunner();
+        }
+        else
+        {
+            OpenJoinModal();
+        }
+    }
+
+    public void CloseNameModal()
+    {
+        if (nameModalPanel != null) nameModalPanel.SetActive(false);
+        SetMainButtonsInteractable(true);
+    }
+
+    private void ExecutePlayAsRunner()
+    {
+
+        NetworkSessionData.SelectedRole = NetworkRoleChoice.RunnerHost;
+        NetworkSessionData.ConnectionMode = NetworkConnectionMode.Host;
+        NetworkSessionData.TargetRoomCode = "";
+        NetworkSessionData.TargetIp = "";
+
+        SceneManager.LoadScene(gameplaySceneName);
+    }
+
+    private void OpenJoinModal()
     {
         if (joinModalPanel != null)
         {
@@ -200,7 +358,7 @@ public class MainMenuController : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("[MainMenuController] Join Modal Panel is not assigned in the Inspector.");
+
         }
     }
 
@@ -242,10 +400,44 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
+    private void OnRoomCodeInputChanged(string input)
+    {
+        if (roomCodeInputField == null || string.IsNullOrEmpty(input))
+            return;
+
+        string upper = input.ToUpperInvariant();
+        if (roomCodeInputField.text != upper)
+        {
+            int caret = roomCodeInputField.caretPosition;
+            roomCodeInputField.text = upper;
+            roomCodeInputField.caretPosition = Mathf.Min(caret, upper.Length);
+        }
+    }
+
     public void CloseJoinModal()
     {
         if (joinModalPanel != null) joinModalPanel.SetActive(false);
         SetMainButtonsInteractable(true);
+    }
+
+    public void OpenLeaderboard()
+    {
+        if (leaderboardUIController != null)
+        {
+            leaderboardUIController.OpenLeaderboard();
+        }
+        else
+        {
+            LeaderboardUIController found = FindFirstObjectByType<LeaderboardUIController>();
+            if (found != null)
+            {
+                found.OpenLeaderboard();
+            }
+            else
+            {
+
+            }
+        }
     }
 
     public void OpenSettings()
@@ -258,7 +450,7 @@ public class MainMenuController : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("[MainMenuController] Settings Panel is not assigned in the Inspector.");
+
         }
     }
 

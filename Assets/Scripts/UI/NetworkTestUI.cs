@@ -24,26 +24,27 @@ public class NetworkTestUI : MonoBehaviour
 
     private async void Start()
     {
+
         if (NetworkManager.Singleton != null)
         {
             NetworkManager.Singleton.OnClientConnectedCallback += HandleClientConnected;
             NetworkManager.Singleton.OnClientDisconnectCallback += HandleClientDisconnected;
         }
 
-        // Subscribe to relay events
         if (RelayManager.Instance != null)
         {
             RelayManager.Instance.OnRelayError += HandleRelayError;
         }
 
-        // Auto-connect / host based on selection from MainMenu
         if (NetworkSessionData.ConnectionMode == NetworkConnectionMode.Host)
         {
+
             await StartHostGame();
         }
         else if (NetworkSessionData.ConnectionMode == NetworkConnectionMode.Client)
         {
             string joinCode = NetworkSessionData.TargetRoomCode;
+
             await StartClientGame(joinCode);
         }
 
@@ -111,15 +112,26 @@ public class NetworkTestUI : MonoBehaviour
 
     public void OnBackButtonClicked()
     {
-        if (NetworkManager.Singleton != null && (NetworkManager.Singleton.IsServer || NetworkManager.Singleton.IsClient))
+
+        if (NetworkManager.Singleton != null)
         {
-            NetworkManager.Singleton.Shutdown();
+            if (NetworkManager.Singleton.IsServer || NetworkManager.Singleton.IsClient)
+            {
+                NetworkManager.Singleton.Shutdown();
+            }
+            Destroy(NetworkManager.Singleton.gameObject);
         }
 
         if (RelayManager.Instance != null)
         {
             RelayManager.Instance.ResetRelay();
         }
+
+        NetworkSessionData.Reset();
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        Time.timeScale = 1.0f;
 
         SceneManager.LoadScene("MainMenu");
     }
@@ -129,14 +141,13 @@ public class NetworkTestUI : MonoBehaviour
         if (RelayManager.Instance == null)
         {
             statusMessage = "RelayManager not found! Add it to the scene.";
-            Debug.LogError($"[NetworkTestUI] {statusMessage}");
+
             return;
         }
 
         statusMessage = "Creating relay session...";
-        Debug.Log($"[NetworkTestUI] {statusMessage}");
 
-        bool success = await RelayManager.Instance.StartHostWithRelay(1);
+        bool success = await RelayManager.Instance.StartHostWithRelay(2);
         if (success)
         {
             statusMessage = $"Host started! Share Join Code: {RelayManager.Instance.JoinCode}";
@@ -146,7 +157,6 @@ public class NetworkTestUI : MonoBehaviour
             statusMessage = "Failed to start Host! Check console for details.";
         }
 
-        Debug.Log($"[NetworkTestUI] {statusMessage}");
     }
 
     public async System.Threading.Tasks.Task StartClientGame(string joinCode)
@@ -154,25 +164,24 @@ public class NetworkTestUI : MonoBehaviour
         if (RelayManager.Instance == null)
         {
             statusMessage = "RelayManager not found! Add it to the scene.";
-            Debug.LogError($"[NetworkTestUI] {statusMessage}");
+
             return;
         }
 
         if (string.IsNullOrWhiteSpace(joinCode))
         {
             statusMessage = "No join code provided!";
-            Debug.LogWarning($"[NetworkTestUI] {statusMessage}");
+
             return;
         }
 
         statusMessage = $"Joining relay with code {joinCode}...";
-        Debug.Log($"[NetworkTestUI] {statusMessage}");
 
         bool success = await RelayManager.Instance.JoinWithRelay(joinCode);
         if (!success)
         {
             statusMessage = $"Could not join room with code: {joinCode}";
-            Debug.LogWarning($"[NetworkTestUI] {statusMessage}");
+
         }
     }
 
@@ -184,7 +193,7 @@ public class NetworkTestUI : MonoBehaviour
         {
             if (clientId != NetworkManager.Singleton.LocalClientId)
             {
-                statusMessage = "Player 2 (Saboteur) joined successfully!";
+                statusMessage = $"Player 2 (Saboteur, ClientId: {clientId}) joined successfully!";
             }
         }
         else
@@ -192,7 +201,6 @@ public class NetworkTestUI : MonoBehaviour
             statusMessage = "Connected to room! You are the Saboteur.";
         }
 
-        Debug.Log($"[NetworkTestUI] {statusMessage}");
     }
 
     private void HandleClientDisconnected(ulong clientId)
@@ -201,7 +209,7 @@ public class NetworkTestUI : MonoBehaviour
 
         if (!NetworkManager.Singleton.IsHost)
         {
-            statusMessage = "Disconnected from room.";
+            statusMessage = "Disconnected from host/relay.";
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -210,12 +218,11 @@ public class NetworkTestUI : MonoBehaviour
             statusMessage = $"Player {clientId} disconnected.";
         }
 
-        Debug.Log($"[NetworkTestUI] {statusMessage}");
     }
 
     private void HandleRelayError(string errorMessage)
     {
         statusMessage = errorMessage;
-        Debug.LogWarning($"[NetworkTestUI] Relay Error: {errorMessage}");
+
     }
 }

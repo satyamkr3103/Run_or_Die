@@ -7,7 +7,7 @@ namespace INab.BetterFog.Core
 {
     [ExecuteInEditMode]
     [RequireComponent(typeof(Camera))]
-    [ImageEffectAllowedInSceneView] // We need this flag
+    [ImageEffectAllowedInSceneView] 
     public class BetterFogRenderers : MonoBehaviour
     {
         public List<CustomRenderer> depthRenderers = new List<CustomRenderer>();

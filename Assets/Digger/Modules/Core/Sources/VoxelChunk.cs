@@ -113,7 +113,7 @@ namespace Digger.Modules.Core.Sources
             var voxels = new NativeArray<Voxel>(sizeVox * sizeVox * sizeVox, Allocator.TempJob,
                 NativeArrayOptions.UninitializedMemory);
 
-            // Set up the job data
+            
             var jobData = new VoxelGenerationJob
             {
                 ChunkAltitude = chunkAltitude,
@@ -124,10 +124,10 @@ namespace Digger.Modules.Core.Sources
                 HeightmapScale = digger.HeightmapScale,
             };
 
-            // Schedule the job
+            
             var handle = jobData.Schedule(voxels.Length, 64);
 
-            // Wait for the job to complete
+            
             handle.Complete();
 
             voxels.CopyTo(voxelArray);
@@ -147,7 +147,7 @@ namespace Digger.Modules.Core.Sources
             voxels = new NativeArray<Voxel>(VoxelArray, Allocator.TempJob);
             holes = new NativeArray<int>(digger.Cutter.GetHoles(chunkPosition, voxelPosition), Allocator.TempJob);
 
-            // Set up the job data
+            
             var jobData = new VoxelRefreshJob()
             {
                 ChunkAltitude = Altitude,
@@ -159,10 +159,10 @@ namespace Digger.Modules.Core.Sources
                 HeightmapScale = digger.HeightmapScale,
             };
 
-            // Schedule the job
+            
             var handle = jobData.Schedule(voxels.Length, 64);
 
-            // Wait for the job to complete
+            
             handle.Complete();
 
             voxels.CopyTo(VoxelArray);
@@ -202,7 +202,7 @@ namespace Digger.Modules.Core.Sources
             var cutter = digger.Cutter;
             holes = new NativeArray<int>(cutter.GetHoles(chunkPosition, voxelPosition), Allocator.TempJob);
 
-            // Set up the job data
+            
             var jobData = new VoxelFillSurfaceJob()
             {
                 ChunkAltitude = Altitude,
@@ -214,7 +214,7 @@ namespace Digger.Modules.Core.Sources
                 HeightmapScale = digger.HeightmapScale,
             };
 
-            // Schedule the job
+            
             currentJobHandle = jobData.Schedule(voxels.Length, 64);
             currentJobStartFrame = Time.frameCount;
         }
@@ -238,7 +238,7 @@ namespace Digger.Modules.Core.Sources
             var cutter = digger.Cutter;
             holes = new NativeArray<int>(cutter.GetHoles(chunkPosition, voxelPosition), Allocator.TempJob);
 
-            // Set up the job data
+            
             var jobData = new GetSurfaceChunksJob()
             {
                 ChunkOnSurfaceY = chunkOnSurfaceY.AsParallelWriter(),
@@ -249,7 +249,7 @@ namespace Digger.Modules.Core.Sources
                 HeightmapScaleY = digger.HeightmapScale.y,
             };
 
-            // Schedule the job
+            
             currentJobHandle = jobData.Schedule(holes.Length, 64);
             currentJobStartFrame = Time.frameCount;
         }
@@ -328,7 +328,7 @@ namespace Digger.Modules.Core.Sources
                 MeshInstanceId = meshInstanceId
             };
 
-            // Schedule the job
+            
             currentJobHandle = job.Schedule();
             currentJobStartFrame = Time.frameCount;
         }
@@ -382,7 +382,7 @@ namespace Digger.Modules.Core.Sources
         public void Load()
         {
             Utils.Profiler.BeginSample("VoxelChunk.Load");
-            // Feed heights again in case they have been modified
+            
             heightArray = digger.HeightsFeeder.GetHeights(chunkPosition, voxelPosition);
             normalArray = digger.NormalsFeeder.GetNormals(chunkPosition, voxelPosition);
             var alphamapsInfo = digger.AlphamapsFeeder.GetAlphamaps(chunkPosition, worldPosition, SizeOfMesh);
@@ -395,7 +395,7 @@ namespace Digger.Modules.Core.Sources
 
             if (rawBytes == null) {
                 if (VoxelArray == null) {
-                    // If there is no persisted voxels but voxel array is null, then we fallback and (re)generate them.
+                    
                     GenerateVoxels(digger, HeightArray, Altitude, ref voxelArray);
                     digger.EnsureChunkWillBePersisted(this);
                 }

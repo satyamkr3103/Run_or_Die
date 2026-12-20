@@ -18,6 +18,37 @@ public class TriggerBombAbility : NetworkBehaviour
     [Header("References")]
     [SerializeField] private SaboteurEnergy energy;
 
+    public NetworkVariable<bool> HasBeenUsedThisRound = new NetworkVariable<bool>(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    private bool localOfflineUsed = false;
+
+    public bool HasUsedThisRound
+    {
+        get
+        {
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && IsSpawned)
+            {
+                return HasBeenUsedThisRound.Value;
+            }
+            return localOfflineUsed;
+        }
+    }
+
+    public float EnergyCost => energyCost;
+
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+        if (IsServer)
+        {
+            HasBeenUsedThisRound.Value = false;
+        }
+    }
+
     private void Awake()
     {
         if (energy == null)
@@ -26,10 +57,25 @@ public class TriggerBombAbility : NetworkBehaviour
         }
     }
 
+    public void ResetUsage()
+    {
+        localOfflineUsed = false;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && IsSpawned && IsServer)
+        {
+            HasBeenUsedThisRound.Value = false;
+        }
+    }
+
     public void Activate(Vector3 targetPosition)
     {
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
             return;
+
+        if (HasUsedThisRound)
+        {
+
+            return;
+        }
 
         if (IsServer || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
         {
@@ -47,11 +93,23 @@ public class TriggerBombAbility : NetworkBehaviour
         if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
             return;
 
+        if (HasUsedThisRound)
+            return;
+
         PerformTriggerBomb(targetPosition);
     }
 
     private void PerformTriggerBomb(Vector3 targetPosition)
     {
+        if (HasUsedThisRound)
+            return;
+
+        SaboteurAbilityRestriction restriction = GetComponent<SaboteurAbilityRestriction>();
+        if (restriction != null && restriction.IsTargetInsideDenialRadius(targetPosition))
+        {
+            return;
+        }
+
         if (energy != null && !energy.TryUseEnergy(energyCost))
             return;
 
@@ -70,6 +128,7 @@ public class TriggerBombAbility : NetworkBehaviour
             TriggerBombTrap trap = targetObj.gameObject.AddComponent<TriggerBombTrap>();
             trap.Initialize(targetObj, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
 
+            MarkUsed();
             SyncArmObjectRpc(targetObj.transform.position);
         }
         else
@@ -80,7 +139,17 @@ public class TriggerBombAbility : NetworkBehaviour
             TriggerBombTrap trap = trapObj.AddComponent<TriggerBombTrap>();
             trap.Initialize(null, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
 
+            MarkUsed();
             SyncArmPositionRpc(targetPosition);
+        }
+    }
+
+    private void MarkUsed()
+    {
+        localOfflineUsed = true;
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening && IsSpawned && IsServer)
+        {
+            HasBeenUsedThisRound.Value = true;
         }
     }
 
@@ -109,13 +178,33 @@ public class TriggerBombAbility : NetworkBehaviour
         trap.Initialize(null, runnerDamage, blastRadius, explosionPrefab, saboteurMarkerPrefab);
     }
 
+    public void BroadcastDetonate(Vector3 position)
+    {
+        if (IsServer)
+        {
+            SyncDetonateRpc(position);
+        }
+    }
+
     [Rpc(SendTo.Everyone)]
     private void SyncDetonateRpc(Vector3 position)
     {
-        if (explosionPrefab != null)
+        if (!IsServer && explosionPrefab != null)
         {
             GameObject explosion = Instantiate(explosionPrefab, position, Quaternion.identity);
             Destroy(explosion, 3f);
+        }
+
+        if (!IsServer)
+        {
+            TriggerBombTrap[] allTraps = FindObjectsByType<TriggerBombTrap>(FindObjectsSortMode.None);
+            foreach (TriggerBombTrap trap in allTraps)
+            {
+                if (trap != null && Vector3.Distance(trap.transform.position, position) <= blastRadius + 1.0f)
+                {
+                    trap.CleanupLocalTrap();
+                }
+            }
         }
     }
 

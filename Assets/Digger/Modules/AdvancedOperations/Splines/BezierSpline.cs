@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 namespace Digger.Modules.AdvancedOperations.Splines
@@ -11,7 +11,7 @@ namespace Digger.Modules.AdvancedOperations.Splines
 
         [SerializeField] private bool loop;
 
-        // Procedural generation fields
+        
         public float minY = -20f;
         public float maxY = 20f;
         public float altitudeVariationFrequency = 0.03f;

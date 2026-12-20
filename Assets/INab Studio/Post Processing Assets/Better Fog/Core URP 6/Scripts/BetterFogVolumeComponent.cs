@@ -59,46 +59,46 @@ namespace INab.BetterFog.URP
         public FloatParameter _GradientEnd = new FloatParameter(100);
         public MyTextureParameter _GradientTexture = new MyTextureParameter(null);
 
-        // Sun Light Parameters
+        
         public BoolParameter _UseSunLight = new BoolParameter(false);
         public ColorParameter _SunColor = new ColorParameter(new Color(.9f, .85f, .8f, 1f));
         public ClampedFloatParameter _SunIntensity = new ClampedFloatParameter(value: 0, min: 0, max: 1);
         public ClampedFloatParameter _SunPower = new ClampedFloatParameter(value: 2, min: .1f, max: 12);
 
-        // Distance Fog Parameters
+        
         public BoolParameter _UseDistanceFog = new BoolParameter(true);
         public BoolParameter _UseRadialDistance = new BoolParameter(false);
         public FogParameterURP _FogType = new FogParameterURP(FogMode.ExponentialSquared);
         public FloatParameter _DistanceFogOffset = new FloatParameter(-20);
 
-        // Scene Parameters
+        
         public FloatParameter _SceneStart = new FloatParameter(10);
         public FloatParameter _SceneEnd = new FloatParameter(100);
 
-        // Fog Density
+        
         public ClampedFloatParameter _FogDensity = new ClampedFloatParameter(value: 0, min: 0, max: .1f);
 
-        // Skybox Height Fog Parameters
+        
         public BoolParameter _UseSkyboxHeightFog = new BoolParameter(false);
         public ClampedFloatParameter _SkyboxFogOffset = new ClampedFloatParameter(value: 0, min: -.1f, max: .1f);
         public ClampedFloatParameter _SkyboxFogHardness = new ClampedFloatParameter(value: .75f, min: 0, max: .999f);
         public ClampedFloatParameter _SkyboxFogIntensity = new ClampedFloatParameter(value: 1, min: 0, max: 1);
         public ClampedFloatParameter _SkyboxFill = new ClampedFloatParameter(value: 0, min: 0, max: 1);
 
-        // Height Fog Parameters
+        
         public BoolParameter _UseHeightFog = new BoolParameter(false);
         public FloatParameter _Height = new FloatParameter(4);
         public ClampedFloatParameter _HeightDensity = new ClampedFloatParameter(value: 0, min: 0, max: .5f);
         public HeightFogParameterURP _HeightFogType = new HeightFogParameterURP(HeightFogType.ExponentialSquared);
 
-        // Noise Parameters
+        
         public BoolParameter _UseNoise = new BoolParameter(false);
         public NoiseAffectParameterURP _NoiseAffect = new NoiseAffectParameterURP(NoiseAffect.Both);
         public ClampedFloatParameter _NoiseIntensity = new ClampedFloatParameter(value: 0, min: 0, max: 1);
         public FloatParameter _NoiseDistanceEnd = new FloatParameter(80);
         public ClampedFloatParameter _NoiseEndHardness = new ClampedFloatParameter(value: 0.35f, min: 1, max: 16);
 
-        // First Noise Layer
+        
         public ClampedFloatParameter _Scale1 = new ClampedFloatParameter(value: 40, min: 5, max: 140);
         public ClampedFloatParameter _Lerp1 = new ClampedFloatParameter(value: .5f, min: 0, max: 1);
         public Vector3Parameter _NoiseSpeed1 = new Vector3Parameter(new Vector3(0, 0, 0));
@@ -120,6 +120,6 @@ namespace INab.BetterFog.URP
 
         public bool IsActive() => _FogIntensity.value > 0;
 
-        //public bool IsTileCompatible() => true;
+        
     }
 }

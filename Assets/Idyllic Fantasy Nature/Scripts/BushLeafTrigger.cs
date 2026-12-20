@@ -10,10 +10,10 @@ namespace IdyllicFantasyNature
         [SerializeField] private string _playerTag;
 
 
-        /// <summary>
-        /// When the player leaves the trigger, the particle system is placed at the last player position and starts playing
-        /// </summary>
-        /// <param name="other"></param>
+        
+        
+        
+        
         private void OnTriggerExit(Collider other)
         {
             if (other.CompareTag(_playerTag))

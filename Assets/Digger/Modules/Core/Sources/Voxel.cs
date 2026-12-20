@@ -1,35 +1,35 @@
-﻿using Unity.Mathematics;
+using Unity.Mathematics;
 
 namespace Digger.Modules.Core.Sources
 {
     public struct Voxel
     {
-        /// <summary>
-        /// This is the voxel SDF (signed distance field) value. Used to create mesh vertices at the right place.
-        /// Negative value means the voxel is inside the volume. Positive value means the voxel is outside the volume.
-        /// Zero value means the voxel is exactly on the volume's surface.
-        /// </summary>
+        
+        
+        
+        
+        
         public float Value;
 
-        /// <summary>
-        /// This 32-bits uint stores many properties about this voxel:
-        /// 
-        /// - bites 1 to 5 store first texture index (5 bites, so 32 possible values)
-        /// - bites 6 to 10 store second texture index (5 bites, so 32 possible values)
-        /// - bites 11 to 16 store lerp (weight) value between the two textures (6 bites, so 64 possible values)
-        /// - bites 17 to 19 store weight of MicroSplat wetness (3 bites, so only 8 possible values)
-        /// - bites 20 to 22 store weight of MicroSplat puddles (3 bites, so only 8 possible values)
-        /// - bites 23 to 25 store weight of MicroSplat streams (3 bites, so only 8 possible values)
-        /// - bites 26 to 28 store weight of MicroSplat lava (3 bites, so only 8 possible values)
-        /// - bites 29 to 32 store specific information:
-        ///        0 => not altered, no visual mesh generated
-        ///        1 => not altered but visual mesh must be generated on terrain surface
-        ///        2 => altered, near terrain surface, below terrain surface
-        ///        3 => altered, near terrain surface, above terrain surface
-        ///        4 => altered, not near terrain surface, below terrain surface
-        ///        5 => altered, not near terrain surface, above terrain surface
-        ///
-        /// </summary>
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         private uint properties;
 
         public uint FirstTextureIndex {
@@ -147,13 +147,13 @@ namespace Digger.Modules.Core.Sources
 
         public bool IsUnalteredOrOnSurface => Alteration <= 1;
 
-        ///        0 => not altered, no visual mesh generated
-        ///        1 => not altered but visual mesh must be generated on terrain surface
-        ///        2 => altered, near terrain surface, below terrain surface
-        ///        3 => altered, near terrain surface, above terrain surface
-        ///        4 => altered, not near terrain surface, below terrain surface
-        ///        5 => altered, not near terrain surface, above terrain surface
-        ///        6 => altered, but a hole is cut
+        
+        
+        
+        
+        
+        
+        
         public const uint Unaltered = 0;
 
         public const uint OnSurface = 1;

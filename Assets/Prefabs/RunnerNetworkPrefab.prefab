@@ -118,7 +118,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 943070993
+  GlobalObjectIdHash: 4259069995
   InScenePlacedSourceGlobalObjectIdHash: 943070993
   DeferredDespawnTick: 0
   Ownership: 1
@@ -149,9 +149,9 @@ MonoBehaviour:
   sprintSpeed: 6
   rotationSpeed: 10
   jumpForce: 7
-  groundCheckDistance: 1.1
+  groundCheckDistance: 1.15
   maxGroundAngle: 55
-  jumpCooldown: 0.06
+  jumpCooldown: 0.03
   defaultKnockbackDuration: 0.5
 --- !u!114 &6009488691058188363
 MonoBehaviour:
@@ -200,27 +200,27 @@ MonoBehaviour:
   RotationInterpolationType: 0
   ScaleInterpolationType: 0
   PositionLerpSmoothing: 1
-  PositionMaxInterpolationTime: 0.1
+  PositionMaxInterpolationTime: 0.12
   RotationLerpSmoothing: 1
-  RotationMaxInterpolationTime: 0.1
+  RotationMaxInterpolationTime: 0.12
   ScaleLerpSmoothing: 1
   ScaleMaxInterpolationTime: 0.1
   AuthorityMode: 1
   TickSyncChildren: 0
-  UseUnreliableDeltas: 0
+  UseUnreliableDeltas: 1
   SyncPositionX: 1
   SyncPositionY: 1
   SyncPositionZ: 1
   SyncRotAngleX: 1
   SyncRotAngleY: 1
   SyncRotAngleZ: 1
-  SyncScaleX: 1
-  SyncScaleY: 1
-  SyncScaleZ: 1
-  PositionThreshold: 0.001
-  RotAngleThreshold: 0.01
+  SyncScaleX: 0
+  SyncScaleY: 0
+  SyncScaleZ: 0
+  PositionThreshold: 0.02
+  RotAngleThreshold: 0.5
   ScaleThreshold: 0.01
-  UseQuaternionSynchronization: 0
+  UseQuaternionSynchronization: 1
   UseQuaternionCompression: 0
   UseHalfFloatPrecision: 0
   InLocalSpace: 0
@@ -281,7 +281,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2513227011608697749}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f6c0be61502bb534f922ebb746851216, type: 3}
   m_Name: 
@@ -289,7 +289,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   NetworkRigidbodyBaseExpanded: 0
   UseRigidBodyForMotion: 0
-  AutoUpdateKinematicState: 1
+  AutoUpdateKinematicState: 0
   AutoSetKinematicOnDespawn: 1
 --- !u!95 &4793576000798923234
 Animator:
@@ -926,7 +926,7 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4bb71cc702a95414c98524ec989c95c4, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2687279511900963745}
+      addedObject: {fileID: 7052906757730150534}
   m_SourcePrefab: {fileID: 100100000, guid: 4bb71cc702a95414c98524ec989c95c4, type: 3}
 --- !u!4 &129325230193235128 stripped
 Transform:
@@ -1033,7 +1033,7 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4bb71cc702a95414c98524ec989c95c4, type: 3}
   m_PrefabInstance: {fileID: 6510490767341567310}
   m_PrefabAsset: {fileID: 0}
---- !u!136 &2687279511900963745
+--- !u!136 &7052906757730150534
 CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1052,10 +1052,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.23382467
-  m_Height: 1.8352733
+  m_Radius: 0.2518319
+  m_Height: 1.8673584
   m_Direction: 1
-  m_Center: {x: -0.02063492, y: 0.90557456, z: -0.024293482}
+  m_Center: {x: -0.0015832186, y: 0.92659986, z: -0.0137474835}
 --- !u!4 &6679443874016821600 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8724653303453696978, guid: 4bb71cc702a95414c98524ec989c95c4, type: 3}

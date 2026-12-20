@@ -59,40 +59,37 @@ public class SaboteurCameraSwitcher : MonoBehaviour
     [Tooltip("Duration in seconds for the smooth flight transition between CCTVs.")]
     [SerializeField] private float transitionDuration = 0.45f;
 
-    // State machine
     private CameraSwitcherState currentState = CameraSwitcherState.Idle;
     private int currentCameraIndex = 0;
     private int queuedCameraIndex = -1;
 
-    // Dedicated single active rendering camera
     private Camera activeRenderCamera;
     private UniversalAdditionalCameraData activeRenderCameraData;
 
-    // Stored CCTV Reference Data
     private Vector3[] cctvRestPositions;
     private Quaternion[] cctvRestRotations;
     private float[] cctvFOVs;
     private float[] cctvNearClips;
     private float[] cctvFarClips;
 
-    // Tracking state
     private float trackingConditionTimer = 0f;
     private bool isActivelyTracking = false;
     private float lastLOSTime = 0f;
     private bool lastLOSResult = false;
     private const float LOS_CHECK_INTERVAL = 0.1f;
 
-    // Find Runner state
     private float lastFindTime = -10f;
     private Coroutine transitionCoroutine;
     private PlayerInputActions inputActions;
     private bool controlsEnabled;
     private Transform cachedRunnerTransform;
+    private bool hasRecoveredCurrentRescue = false;
 
-    // Public Events & Properties
     public event Action<int> OnCameraChanged;
     public event Action<CameraSwitcherState> OnStateChanged;
     public event Action<bool> OnSearchingStatusChanged;
+
+    public static SaboteurCameraSwitcher Instance { get; private set; }
 
     public CameraSwitcherState CurrentState => currentState;
     public Camera CurrentCamera => activeRenderCamera != null ? activeRenderCamera : (cameras != null && cameras.Length > 0 ? cameras[0] : null);
@@ -112,8 +109,20 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         return false;
     }
 
+    public bool IsPhysicalCCTVCamera(Camera cam)
+    {
+        if (cam == null || cameras == null) return false;
+        if (cam == activeRenderCamera) return false;
+        for (int i = 0; i < cameras.Length; i++)
+        {
+            if (cameras[i] == cam) return true;
+        }
+        return false;
+    }
+
     private void Awake()
     {
+        Instance = this;
         transform.localRotation = Quaternion.identity;
         inputActions = new PlayerInputActions();
 
@@ -126,6 +135,14 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         {
             if (Application.isPlaying) Destroy(existing);
             else DestroyImmediate(existing);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
         }
     }
 
@@ -150,7 +167,6 @@ public class SaboteurCameraSwitcher : MonoBehaviour
                 cctvNearClips[i] = cameras[i].nearClipPlane;
                 cctvFarClips[i] = cameras[i].farClipPlane;
 
-                // Disable the Camera component on the reference mount so only activeRenderCamera renders
                 cameras[i].enabled = false;
                 cameras[i].gameObject.SetActive(true);
             }
@@ -182,7 +198,6 @@ public class SaboteurCameraSwitcher : MonoBehaviour
             activeRenderCamera = camObj.AddComponent<Camera>();
         }
 
-        // Copy settings from the first CCTV or main camera
         Camera template = (cameras != null && cameras.Length > 0 && cameras[0] != null) ? cameras[0] : Camera.main;
         if (template != null)
         {
@@ -246,16 +261,150 @@ public class SaboteurCameraSwitcher : MonoBehaviour
     {
         transform.localRotation = Quaternion.identity;
         StartCoroutine(Initialize());
+        SubscribeRescueEvents();
         SyncListenerToCurrentCamera();
     }
 
     private void OnDisable()
     {
+        UnsubscribeRescueEvents();
         DisableControls();
         if (activeRenderCamera != null)
         {
             activeRenderCamera.gameObject.SetActive(false);
         }
+    }
+
+    private void SubscribeRescueEvents()
+    {
+        if (WaterRescueManager.Instance != null)
+        {
+            WaterRescueManager.Instance.OnRescueEnded -= HandleRescueEnded;
+            WaterRescueManager.Instance.OnRescueEnded += HandleRescueEnded;
+            WaterRescueManager.Instance.OnRescueStateChanged -= HandleRescueStateChanged;
+            WaterRescueManager.Instance.OnRescueStateChanged += HandleRescueStateChanged;
+        }
+    }
+
+    private void UnsubscribeRescueEvents()
+    {
+        if (WaterRescueManager.Instance != null)
+        {
+            WaterRescueManager.Instance.OnRescueEnded -= HandleRescueEnded;
+            WaterRescueManager.Instance.OnRescueStateChanged -= HandleRescueStateChanged;
+        }
+    }
+
+    private void HandleRescueEnded()
+    {
+        NetworkPlayerRole playerRole = FindLocalPlayerRole();
+        if (playerRole != null && !playerRole.IsSaboteur())
+        {
+            DisableAllCameras();
+            return;
+        }
+
+        Vector3 respawnPos = Vector3.zero;
+        int preferredCamIndex = -1;
+        if (WaterRescueManager.Instance != null)
+        {
+            respawnPos = WaterRescueManager.Instance.CurrentFallData.nearestSafeGround;
+            preferredCamIndex = WaterRescueManager.Instance.GetRespawnCameraIndex(respawnPos);
+        }
+
+        RecoverAfterRescue(respawnPos, preferredCamIndex);
+    }
+
+    private void HandleRescueStateChanged(WaterRescueState state)
+    {
+        NetworkPlayerRole playerRole = FindLocalPlayerRole();
+        if (playerRole != null && !playerRole.IsSaboteur())
+        {
+            DisableAllCameras();
+            return;
+        }
+
+        if (state == WaterRescueState.Falling || state == WaterRescueState.Contest || state == WaterRescueState.LaboonRescue)
+        {
+
+            hasRecoveredCurrentRescue = false;
+        }
+        else if (state == WaterRescueState.Complete || state == WaterRescueState.None)
+        {
+            Vector3 respawnPos = Vector3.zero;
+            int preferredCamIndex = -1;
+            if (WaterRescueManager.Instance != null)
+            {
+                respawnPos = WaterRescueManager.Instance.CurrentFallData.nearestSafeGround;
+                preferredCamIndex = WaterRescueManager.Instance.GetRespawnCameraIndex(respawnPos);
+            }
+
+            RecoverAfterRescue(respawnPos, preferredCamIndex);
+        }
+    }
+
+    public void RecoverAfterRescue(Vector3 targetRespawnPos = default, int preferredCameraIndex = -1)
+    {
+        NetworkPlayerRole playerRole = FindLocalPlayerRole();
+        if (playerRole != null && !playerRole.IsSaboteur())
+        {
+            DisableAllCameras();
+            return;
+        }
+
+        if (hasRecoveredCurrentRescue)
+        {
+            return;
+        }
+        hasRecoveredCurrentRescue = true;
+
+        if (transitionCoroutine != null)
+        {
+            StopCoroutine(transitionCoroutine);
+            transitionCoroutine = null;
+        }
+
+        SetState(trackingEnabled ? CameraSwitcherState.Tracking : CameraSwitcherState.Idle);
+        queuedCameraIndex = -1;
+
+        if (activeRenderCamera == null)
+        {
+            SetupActiveRenderCamera();
+        }
+
+        if (activeRenderCamera != null)
+        {
+            activeRenderCamera.gameObject.SetActive(true);
+            activeRenderCamera.enabled = true;
+        }
+
+        cachedRunnerTransform = null;
+        lastFindTime = -10f;
+
+        if (preferredCameraIndex >= 0 && cameras != null && preferredCameraIndex < cameras.Length)
+        {
+            SwitchToCamera(preferredCameraIndex);
+        }
+        else
+        {
+
+            Transform liveRunner = FindRunnerTransform();
+            if (liveRunner != null)
+            {
+                FocusOnPosition(liveRunner.position);
+            }
+            else if (targetRespawnPos != Vector3.zero)
+            {
+                FocusOnPosition(targetRespawnPos);
+            }
+            else
+            {
+                FindRunner(ignoreCooldown: true);
+            }
+        }
+
+        SyncListenerToCurrentCamera();
+        EnableControls();
     }
 
     private void Update()
@@ -264,15 +413,15 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         {
             FindRunner();
         }
-
-        if (currentState == CameraSwitcherState.Tracking)
-        {
-            UpdateTracking();
-        }
     }
 
     private void LateUpdate()
     {
+        if (currentState == CameraSwitcherState.Tracking)
+        {
+            UpdateTracking();
+        }
+
         SyncListenerToCurrentCamera();
     }
 
@@ -349,11 +498,17 @@ public class SaboteurCameraSwitcher : MonoBehaviour
 
     private void OnCameraLeft(InputAction.CallbackContext context)
     {
+        if (currentCameraIndex <= 0)
+            return;
+
         SwitchCamera(-1);
     }
 
     private void OnCameraRight(InputAction.CallbackContext context)
     {
+        if (cameras != null && currentCameraIndex >= cameras.Length - 1)
+            return;
+
         SwitchCamera(1);
     }
 
@@ -367,15 +522,17 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         if (cameras == null || cameras.Length <= 1)
             return;
 
+        if (currentCameraIndex == 0 && direction < 0)
+            return;
+
+        if (currentCameraIndex >= cameras.Length - 1 && direction > 0)
+            return;
+
         int nextIndex = currentCameraIndex + direction;
 
-        if (nextIndex < 0)
+        if (nextIndex < 0 || nextIndex >= cameras.Length)
         {
-            nextIndex = cameras.Length - 1;
-        }
-        else if (nextIndex >= cameras.Length)
-        {
-            nextIndex = 0;
+            return;
         }
 
         SwitchToCamera(nextIndex);
@@ -386,14 +543,17 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         if (cameras == null || index < 0 || index >= cameras.Length)
             return;
 
-        if (currentState == CameraSwitcherState.Transitioning)
+        if (currentState == CameraSwitcherState.Transitioning && transitionCoroutine != null)
         {
             queuedCameraIndex = index;
             return;
         }
 
-        if (index == currentCameraIndex && currentState == CameraSwitcherState.Idle)
+        if (index == currentCameraIndex && currentState != CameraSwitcherState.Transitioning)
+        {
+            SetState(trackingEnabled ? CameraSwitcherState.Tracking : CameraSwitcherState.Idle);
             return;
+        }
 
         StartCameraTransition(index);
     }
@@ -413,6 +573,25 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         SetState(CameraSwitcherState.Transitioning);
         isActivelyTracking = false;
         trackingConditionTimer = 0f;
+
+        if (activeRenderCamera == null)
+        {
+            SetupActiveRenderCamera();
+            if (activeRenderCamera == null)
+            {
+                SetState(CameraSwitcherState.Idle);
+                yield break;
+            }
+        }
+
+        if (!activeRenderCamera.gameObject.activeSelf)
+        {
+            activeRenderCamera.gameObject.SetActive(true);
+        }
+        if (!activeRenderCamera.enabled)
+        {
+            activeRenderCamera.enabled = true;
+        }
 
         Vector3 startPos = activeRenderCamera.transform.position;
         Quaternion startRot = activeRenderCamera.transform.rotation;
@@ -435,7 +614,7 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float rawT = Mathf.Clamp01(elapsed / duration);
-            // Smoothstep curve for seamless flight
+
             float t = rawT * rawT * (3f - 2f * rawT);
 
             activeRenderCamera.transform.position = Vector3.Lerp(startPos, targetPos, t);
@@ -579,9 +758,9 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         activeRenderCamera.transform.position = restPos;
     }
 
-    public void FindRunner()
+    public void FindRunner(bool ignoreCooldown = false)
     {
-        if (Time.time - lastFindTime < findCooldown)
+        if (!ignoreCooldown && Time.time - lastFindTime < findCooldown)
             return;
 
         if (cameras == null || cameras.Length == 0)
@@ -593,8 +772,22 @@ public class SaboteurCameraSwitcher : MonoBehaviour
 
         lastFindTime = Time.time;
         Vector3 runnerAimPos = runner.position + Vector3.up * 1.0f;
+        FocusOnPositionInternal(runnerAimPos);
+    }
 
-        float bestScore = -1f;
+    public void FocusOnPosition(Vector3 targetPosition)
+    {
+        if (cameras == null || cameras.Length == 0)
+            return;
+
+        lastFindTime = Time.time;
+        Vector3 aimPos = targetPosition + Vector3.up * 1.0f;
+        FocusOnPositionInternal(aimPos);
+    }
+
+    private void FocusOnPositionInternal(Vector3 aimPos)
+    {
+        float bestScore = -10000f;
         int bestIndex = currentCameraIndex;
         bool bestHasLOS = false;
 
@@ -604,24 +797,50 @@ public class SaboteurCameraSwitcher : MonoBehaviour
 
             Vector3 camPos = cctvRestPositions[i];
             Quaternion camRot = cctvRestRotations[i];
-            Vector3 toRunner = runnerAimPos - camPos;
-            float distance = toRunner.magnitude;
-            float clampedDist = Mathf.Min(distance, maxSearchDistance);
+            Vector3 toTarget = aimPos - camPos;
+            float distance = toTarget.magnitude;
 
-            Vector3 dirToRunner = toRunner / Mathf.Max(0.001f, distance);
-            float angle = Vector3.Angle(camRot * Vector3.forward, dirToRunner);
+            if (distance > maxSearchDistance)
+                continue;
+
+            Vector3 dirToTarget = toTarget / Mathf.Max(0.001f, distance);
+            float forwardDot = Vector3.Dot(camRot * Vector3.forward, dirToTarget);
+            if (forwardDot <= 0.1f)
+                continue;
+
+            float angle = Vector3.Angle(camRot * Vector3.forward, dirToTarget);
+            if (angle >= 80f)
+                continue;
+
+            Vector3 vp = cameras[i].WorldToViewportPoint(aimPos);
+            bool inFrustum = (vp.z > 0.1f && vp.x >= 0f && vp.x <= 1.0f && vp.y >= 0f && vp.y <= 1.0f);
+
+            bool hasLOS = !Physics.Raycast(camPos, dirToTarget, distance, occludingLayers, QueryTriggerInteraction.Ignore);
+
             float fovHalf = (cctvFOVs[i] > 0 ? cctvFOVs[i] : 60f) * 0.5f;
-
-            bool hasLOS = false;
-            if (distance <= maxSearchDistance)
-            {
-                hasLOS = !Physics.Raycast(camPos, dirToRunner, distance, occludingLayers, QueryTriggerInteraction.Ignore);
-            }
-
+            float clampedDist = Mathf.Min(distance, maxSearchDistance);
             float normDist = Mathf.Clamp01(clampedDist / maxSearchDistance);
             float normOffset = Mathf.Clamp01(angle / fovHalf);
 
-            float score = (hasLOS ? 1000f : 0f) + (1f - normDist) * 100f + (1f - normOffset) * 50f;
+            float baseScore;
+            if (inFrustum && hasLOS)
+            {
+                baseScore = 1000f;
+            }
+            else if (inFrustum)
+            {
+                baseScore = 500f;
+            }
+            else if (hasLOS && angle < fovHalf * 1.5f)
+            {
+                baseScore = 250f;
+            }
+            else
+            {
+                baseScore = 50f;
+            }
+
+            float score = baseScore + (1f - normDist) * 100f + (1f - normOffset) * 50f;
 
             if (score > bestScore)
             {
@@ -635,6 +854,8 @@ public class SaboteurCameraSwitcher : MonoBehaviour
         SwitchToCamera(bestIndex);
     }
 
+    private float lastRunnerSearchTime = 0f;
+
     public Transform FindRunnerTransform()
     {
         if (cachedRunnerTransform != null && cachedRunnerTransform.gameObject.activeInHierarchy)
@@ -642,6 +863,12 @@ public class SaboteurCameraSwitcher : MonoBehaviour
             return cachedRunnerTransform;
         }
 
+        if (Time.time - lastRunnerSearchTime < 0.25f)
+        {
+            return cachedRunnerTransform;
+        }
+
+        lastRunnerSearchTime = Time.time;
         NetworkPlayerRole[] allRoles = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
         for (int i = 0; i < allRoles.Length; i++)
         {
@@ -682,5 +909,21 @@ public class SaboteurCameraSwitcher : MonoBehaviour
                 camera.gameObject.SetActive(false);
             }
         }
+    }
+
+    private NetworkPlayerRole FindLocalPlayerRole()
+    {
+        if (NetworkManager.Singleton != null && NetworkManager.Singleton.LocalClient != null && NetworkManager.Singleton.LocalClient.PlayerObject != null)
+        {
+            NetworkPlayerRole role = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<NetworkPlayerRole>();
+            if (role != null) return role;
+        }
+
+        NetworkPlayerRole[] roles = FindObjectsByType<NetworkPlayerRole>(FindObjectsSortMode.None);
+        foreach (var r in roles)
+        {
+            if (r.IsOwner) return r;
+        }
+        return null;
     }
 }

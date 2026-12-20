@@ -30,12 +30,12 @@ namespace Digger.Modules.Core.Sources.Polygonizers
             var tData = chunk.Digger.Terrain.terrainData;
             var alphamapsSize = new int2(tData.alphamapWidth, tData.alphamapHeight);
             var uvScale = new Vector2(1f / tData.size.x, 1f / tData.size.z);
-            var scale = new float3(chunk.Digger.HeightmapScale); // { y = 1f };
+            var scale = new float3(chunk.Digger.HeightmapScale); 
 
-            // for retro-compatibility
+            
             if (lod <= 0) lod = 1;
 
-            // Set up the job data
+            
             var jobData = new MarchingCubesJob(edgeTable,
                 triTable,
                 corners,
@@ -44,10 +44,10 @@ namespace Digger.Modules.Core.Sources.Polygonizers
                 normals,
                 alphamaps,
 
-                // out params
+                
                 mcOut,
 
-                // misc
+                
                 scale,
                 uvScale,
                 chunk.WorldPosition,
@@ -66,9 +66,9 @@ namespace Digger.Modules.Core.Sources.Polygonizers
             jobData.IsLowPolyStyle = isLowPolyStyle;
 
 
-            // Schedule the job
+            
             var currentJobHandle = jobData.Schedule(voxels.Length, 4);
-            // Wait for the job to complete
+            
             currentJobHandle.Complete();
 
             var vertexCount = vertexCounter.Count;

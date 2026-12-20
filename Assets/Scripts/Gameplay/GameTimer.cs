@@ -6,7 +6,7 @@ public class GameTimer : NetworkBehaviour
     [Header("Timer")]
     [SerializeField] private float startingTime = 180f;
 
-    private NetworkVariable<float> currentTime =
+    private readonly NetworkVariable<float> currentTime =
         new NetworkVariable<float>(
             180f,
             NetworkVariableReadPermission.Everyone,
@@ -14,36 +14,73 @@ public class GameTimer : NetworkBehaviour
         );
 
     private bool timerRunning;
+    private float localRemainingTime = 180f;
+    private float lastNetworkSyncValue = 180f;
+
+    private void Awake()
+    {
+        localRemainingTime = startingTime;
+    }
 
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
 
-        if (!IsServer)
-            return;
+        currentTime.OnValueChanged += HandleNetworkTimeChanged;
 
-        currentTime.Value = startingTime;
-        timerRunning = GameManager.Instance != null && GameManager.Instance.IsPlaying();
+        if (IsServer)
+        {
+            currentTime.Value = startingTime;
+            lastNetworkSyncValue = startingTime;
+            localRemainingTime = startingTime;
+            timerRunning = GameManager.Instance != null && GameManager.Instance.IsPlaying();
+        }
+        else
+        {
+            localRemainingTime = currentTime.Value;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        currentTime.OnValueChanged -= HandleNetworkTimeChanged;
+        base.OnNetworkDespawn();
+    }
+
+    private void HandleNetworkTimeChanged(float oldVal, float newVal)
+    {
+        if (Mathf.Abs(localRemainingTime - newVal) > 0.75f || newVal <= 0f)
+        {
+            localRemainingTime = newVal;
+        }
     }
 
     private void Update()
     {
-        if (!IsServer || !timerRunning)
-            return;
-
-        if (GameManager.Instance != null &&
-            !GameManager.Instance.IsPlaying())
+        if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
         {
             timerRunning = false;
             return;
         }
 
-        currentTime.Value -= Time.deltaTime;
+        if (!timerRunning)
+            return;
 
-        if (currentTime.Value <= 0f)
+        localRemainingTime = Mathf.Max(localRemainingTime - Time.deltaTime, 0f);
+
+        if (IsServer)
         {
-            currentTime.Value = 0f;
-            TimeExpired();
+            bool shouldSync = (Mathf.Abs(lastNetworkSyncValue - localRemainingTime) >= 1.0f) || (localRemainingTime <= 0f && currentTime.Value > 0f);
+            if (shouldSync)
+            {
+                currentTime.Value = localRemainingTime;
+                lastNetworkSyncValue = localRemainingTime;
+            }
+
+            if (localRemainingTime <= 0f)
+            {
+                TimeExpired();
+            }
         }
     }
 
@@ -53,6 +90,7 @@ public class GameTimer : NetworkBehaviour
             return;
 
         timerRunning = false;
+        currentTime.Value = 0f;
 
         if (GameManager.Instance != null)
         {
@@ -62,37 +100,43 @@ public class GameTimer : NetworkBehaviour
 
     public float GetRemainingTime()
     {
-        return currentTime.Value;
+        return localRemainingTime;
     }
 
     public void StopTimer()
     {
-        if (!IsServer)
-            return;
-
         timerRunning = false;
+        if (IsServer && IsSpawned)
+        {
+            currentTime.Value = localRemainingTime;
+            lastNetworkSyncValue = localRemainingTime;
+        }
     }
 
     public void StartTimer()
     {
-        if (!IsServer)
-            return;
-
-        if (GameManager.Instance != null &&
-            !GameManager.Instance.IsPlaying())
+        if (GameManager.Instance != null && !GameManager.Instance.IsPlaying())
         {
             return;
         }
 
         timerRunning = true;
+        if (IsServer && IsSpawned)
+        {
+            currentTime.Value = localRemainingTime;
+            lastNetworkSyncValue = localRemainingTime;
+        }
     }
 
     public void ResetTimer()
     {
-        if (!IsServer)
-            return;
-
-        currentTime.Value = startingTime;
+        localRemainingTime = startingTime;
+        lastNetworkSyncValue = startingTime;
         timerRunning = true;
+
+        if (IsServer && IsSpawned)
+        {
+            currentTime.Value = startingTime;
+        }
     }
 }

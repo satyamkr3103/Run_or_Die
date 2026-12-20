@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Digger.Modules.Core.Sources;
@@ -572,7 +572,7 @@ namespace Digger.Modules.Core.Editor
             CheckMicroSplatTerrainFeatures(diggerSystem);
             SetupMicroSplatMaterial(diggerSystem);
             SetupMicroSplatMaterialSyncEventHandler(diggerSystem);
-#endif // __MICROSPLAT_DIGGER__
+#endif 
         }
 
 #if __MICROSPLAT_DIGGER__
@@ -631,7 +631,7 @@ namespace Digger.Modules.Core.Editor
                 msSync.OnEnable();
             }
         }
-#endif // __MICROSPLAT_DIGGER__
+#endif 
 
         #endregion
 

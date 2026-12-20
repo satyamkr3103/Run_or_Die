@@ -17,10 +17,10 @@ namespace IdyllicFantasyNature
         [Tooltip("material of the vegetation objects")]
         [SerializeField] private Material[] _material;
 
-        /// <summary>
-        /// the material gets the wind settings
-        /// method only runs in the editor mode
-        /// </summary>
+        
+        
+        
+        
         private void OnValidate()
         {
             for (int i = 0; i < _material.Length; i++)
